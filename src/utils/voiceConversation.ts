@@ -241,10 +241,11 @@ export function isNegativeCancellation(text: string): boolean {
   return false;
 }
 
-function pickLang<T>(lang: VoiceLanguage, map: { en: T; hi: T; te: T }): T {
-  if (lang === 'hi-IN') return map.hi;
-  if (lang === 'te-IN') return map.te;
-  return map.en;
+function pickLang<T>(
+  lang: VoiceLanguage,
+  map: Partial<Record<VoiceLanguage, T>> & { en: T }
+): T {
+  return map[lang] ?? map.en;
 }
 
 function formatRupeePlain(amount: number): string {
