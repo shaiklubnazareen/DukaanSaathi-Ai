@@ -4,13 +4,16 @@ import {
   Customer,
   ExpenseCategory,
   ExpenseRecord,
+  MemoryCategory,
   PaymentMethod,
   Product,
   PurchaseRecord,
   SaleLineItem,
   SaleRecord,
+  ShopMemory,
   ShopState,
   UdhaarRepayment,
+  VoiceLanguage,
 } from '../types';
 import { makeId, roundMoney } from '../utils/format';
 
@@ -49,7 +52,13 @@ export function loadShopState(): ShopState {
     if (raw) {
       const parsed = JSON.parse(raw) as ShopState;
       if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.sales)) {
-        return parsed;
+        return {
+          ...parsed,
+          shopId: parsed.shopId || 'dukaansaathi_demo_store',
+          memories: Array.isArray(parsed.memories) ? parsed.memories : [],
+          stockAdjustments: Array.isArray(parsed.stockAdjustments) ? parsed.stockAdjustments : [],
+          processedTokens: Array.isArray(parsed.processedTokens) ? parsed.processedTokens : [],
+        };
       }
     }
   } catch {
@@ -67,6 +76,51 @@ export function saveShopState(state: ShopState): void {
     // Storage quota exceeded or unavailable
   }
   saveToIndexedDB(state);
+}
+
+export function hydrateShopStateFromIndexedDB(): Promise<ShopState | null> {
+  return new Promise((resolve) => {
+    try {
+      if (typeof indexedDB === 'undefined') {
+        resolve(null);
+        return;
+      }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const getReq = tx.objectStore(IDB_STORE).get(IDB_KEY);
+          getReq.onsuccess = () => {
+            const val = getReq.result as ShopState | undefined;
+            if (val && Array.isArray(val.products) && Array.isArray(val.sales)) {
+              resolve({
+                ...val,
+                shopId: val.shopId || 'dukaansaathi_demo_store',
+                memories: Array.isArray(val.memories) ? val.memories : [],
+                stockAdjustments: Array.isArray(val.stockAdjustments) ? val.stockAdjustments : [],
+                processedTokens: Array.isArray(val.processedTokens) ? val.processedTokens : [],
+              });
+            } else {
+              resolve(null);
+            }
+          };
+          getReq.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 export function resetShopStateToDemo(): ShopState {
@@ -566,4 +620,134 @@ export function addCustomer(state: ShopState, name: string, phone: string): Muta
   };
   saveShopState(nextState);
   return { ok: true, state: nextState, createdId: customer.id };
+}
+
+export interface SaveMemoryInput {
+  content: string;
+  normalizedKeywords: string[];
+  category: MemoryCategory;
+  language: VoiceLanguage;
+  submissionToken?: string;
+}
+
+export function saveShopMemory(state: ShopState, input: SaveMemoryInput): MutationResult {
+  const cleanContent = input.content.trim();
+  if (!cleanContent) {
+    return { ok: false, error: 'Memory content cannot be empty.', state };
+  }
+
+  if (input.submissionToken && state.processedTokens.includes(input.submissionToken)) {
+    return { ok: false, error: 'Duplicate memory save prevented.', state };
+  }
+
+  const now = new Date().toISOString();
+  const existingMemories = Array.isArray(state.memories) ? state.memories : [];
+
+  // Deduplicate identical memory content cleanly by refreshing timestamp
+  const exactExisting = existingMemories.find(
+    (m) => m.content.toLowerCase() === cleanContent.toLowerCase()
+  );
+  if (exactExisting) {
+    const updated: ShopMemory = {
+      ...exactExisting,
+      normalizedKeywords: Array.from(
+        new Set([...exactExisting.normalizedKeywords, ...input.normalizedKeywords])
+      ),
+      updatedAt: now,
+    };
+    const nextState: ShopState = {
+      ...state,
+      memories: [updated, ...existingMemories.filter((m) => m.id !== exactExisting.id)],
+      processedTokens: input.submissionToken
+        ? [...state.processedTokens.slice(-50), input.submissionToken]
+        : state.processedTokens,
+    };
+    saveShopState(nextState);
+    return { ok: true, state: nextState, createdId: updated.id };
+  }
+
+  const memory: ShopMemory = {
+    id: makeId('mem'),
+    shopId: state.shopId || 'dukaansaathi_demo_store',
+    content: cleanContent,
+    normalizedKeywords: Array.from(new Set(input.normalizedKeywords)),
+    category: input.category,
+    language: input.language,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const nextState: ShopState = {
+    ...state,
+    memories: [memory, ...existingMemories],
+    processedTokens: input.submissionToken
+      ? [...state.processedTokens.slice(-50), input.submissionToken]
+      : state.processedTokens,
+  };
+  saveShopState(nextState);
+  return { ok: true, state: nextState, createdId: memory.id };
+}
+
+export interface UpdateMemoryInput {
+  id: string;
+  content: string;
+  normalizedKeywords: string[];
+  category?: MemoryCategory;
+  language?: VoiceLanguage;
+}
+
+export function updateShopMemory(state: ShopState, input: UpdateMemoryInput): MutationResult {
+  const existingMemories = Array.isArray(state.memories) ? state.memories : [];
+  const target = existingMemories.find((m) => m.id === input.id);
+  if (!target) {
+    return { ok: false, error: 'Memory not found.', state };
+  }
+  const cleanContent = input.content.trim();
+  if (!cleanContent) {
+    return { ok: false, error: 'Updated memory content cannot be empty.', state };
+  }
+
+  const now = new Date().toISOString();
+  const nextMemories = existingMemories.map((m) =>
+    m.id === input.id
+      ? {
+          ...m,
+          content: cleanContent,
+          normalizedKeywords: Array.from(new Set(input.normalizedKeywords)),
+          category: input.category || m.category,
+          language: input.language || m.language,
+          updatedAt: now,
+        }
+      : m
+  );
+
+  const nextState: ShopState = { ...state, memories: nextMemories };
+  saveShopState(nextState);
+  return { ok: true, state: nextState, createdId: input.id };
+}
+
+export function deleteShopMemory(state: ShopState, memoryId: string): MutationResult {
+  const existingMemories = Array.isArray(state.memories) ? state.memories : [];
+  if (!existingMemories.some((m) => m.id === memoryId)) {
+    return { ok: false, error: 'Memory not found.', state };
+  }
+  const nextState: ShopState = {
+    ...state,
+    memories: existingMemories.filter((m) => m.id !== memoryId),
+  };
+  saveShopState(nextState);
+  return { ok: true, state: nextState, createdId: memoryId };
+}
+
+export function clearAllShopMemories(state: ShopState): MutationResult {
+  const existingMemories = Array.isArray(state.memories) ? state.memories : [];
+  if (existingMemories.length === 0) {
+    return { ok: false, error: 'No saved memories to clear.', state };
+  }
+  const nextState: ShopState = {
+    ...state,
+    memories: [],
+  };
+  saveShopState(nextState);
+  return { ok: true, state: nextState };
 }

@@ -396,6 +396,7 @@ export function createDemoState(): ShopState {
 
   return {
     version: 1,
+    shopId: 'dukaansaathi_demo_store',
     shopName: 'DukaanSaathi Demo Store',
     nextInvoiceSeq: 6,
     products,
@@ -406,6 +407,7 @@ export function createDemoState(): ShopState {
     purchases,
     expenses,
     stockAdjustments: [],
+    memories: [],
     processedTokens: [],
   };
 }

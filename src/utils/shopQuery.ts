@@ -7,6 +7,11 @@ import {
   isWithinLastDays,
   roundMoney,
 } from './format';
+import {
+  classifyVoiceIntent,
+  detectUtteranceLanguage,
+  handleMemoryCommand,
+} from './voiceMemory';
 
 export type ShopQueryIntent =
   | 'TODAY_SALES'
@@ -21,6 +26,7 @@ export type ShopQueryIntent =
   | 'WEEKLY_REPORT'
   | 'MONTHLY_REPORT'
   | 'CUSTOMER_HISTORY'
+  | 'MEMORY_RETRIEVAL'
   | 'CLARIFICATION_NEEDED';
 
 export type TimePeriod = 'today' | 'yesterday' | 'week' | 'month' | 'unspecified';
@@ -540,6 +546,7 @@ export function detectQueryIntent(
     WEEKLY_REPORT: 0,
     MONTHLY_REPORT: 0,
     CUSTOMER_HISTORY: 0,
+    MEMORY_RETRIEVAL: 0,
     CLARIFICATION_NEEDED: 0,
   };
 
@@ -649,6 +656,29 @@ export function answerShopQuestion(
       language,
       timestamp,
     };
+  }
+
+  const effectiveLang = detectUtteranceLanguage(q, language);
+
+  // Check Voice Memory Store retrieval first if the question targets saved shop memories
+  const topIntent = classifyVoiceIntent(q, state);
+  if (topIntent === 'RETRIEVE_MEMORY') {
+    const memRes = handleMemoryCommand(q, effectiveLang, state);
+    if (memRes.handled) {
+      const found = memRes.statusTag !== 'No Memory Found' && memRes.statusTag !== 'Memory Lookup';
+      return {
+        id,
+        intent: 'MEMORY_RETRIEVAL',
+        question: q,
+        headline: memRes.replyText,
+        spokenText: memRes.spokenText,
+        details: (state.memories || []).slice(0, 4).map((m) => `Saved: ${m.content}`),
+        matchedTopic: memRes.statusTag,
+        understood: found || (state.memories || []).length === 0,
+        language: effectiveLang,
+        timestamp,
+      };
+    }
   }
 
   const norm = normalizeShopQuery(q);

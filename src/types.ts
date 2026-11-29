@@ -135,8 +135,38 @@ export interface StockAdjustment {
   date: string;
 }
 
+export type MemoryCategory =
+  | 'shop_schedule'
+  | 'supplier'
+  | 'inventory_reminder'
+  | 'customer_note'
+  | 'general_reminder';
+
+export interface ShopMemory {
+  id: string;
+  shopId: string;
+  content: string;
+  normalizedKeywords: string[];
+  category: MemoryCategory;
+  language: VoiceLanguage;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type VoiceTopIntent =
+  | 'SAVE_MEMORY'
+  | 'RETRIEVE_MEMORY'
+  | 'UPDATE_MEMORY'
+  | 'DELETE_MEMORY'
+  | 'SALES'
+  | 'EXPENSE'
+  | 'STOCK_UPDATE'
+  | 'UDHAR'
+  | 'GENERAL_QUERY';
+
 export interface ShopState {
   version: number;
+  shopId: string;
   shopName: string;
   nextInvoiceSeq: number;
   products: Product[];
@@ -147,6 +177,7 @@ export interface ShopState {
   purchases: PurchaseRecord[];
   expenses: ExpenseRecord[];
   stockAdjustments: StockAdjustment[];
+  memories: ShopMemory[];
   processedTokens: string[];
 }
 

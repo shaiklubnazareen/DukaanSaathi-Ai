@@ -16,7 +16,12 @@ import { ReportsView } from './components/ReportsView';
 import { SalesView } from './components/SalesView';
 import { UdhaarView } from './components/UdhaarView';
 import { VoiceAssistantView } from './components/VoiceAssistantView';
-import { loadShopState, resetShopStateToDemo } from './storage/shopStore';
+import {
+  hydrateShopStateFromIndexedDB,
+  loadShopState,
+  resetShopStateToDemo,
+  saveShopState,
+} from './storage/shopStore';
 import { NavSection, ShopState } from './types';
 
 export default function App() {
@@ -28,6 +33,24 @@ export default function App() {
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    hydrateShopStateFromIndexedDB().then((idbState) => {
+      if (cancelled || !idbState) return;
+      setState((current) => {
+        if (current.memories.length === 0 && idbState.memories.length > 0) {
+          const merged: ShopState = { ...current, memories: idbState.memories };
+          saveShopState(merged);
+          return merged;
+        }
+        return current;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!toastMessage) return;

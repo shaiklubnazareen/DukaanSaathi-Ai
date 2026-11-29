@@ -157,6 +157,7 @@ const UDHAAR_ADD_KEYWORDS = [
 
 const STOCK_ADJUST_KEYWORDS = [
   'to stock',
+  'from stock',
   'in stock',
   'stock mein',
   'stock me',
@@ -185,6 +186,7 @@ const PURCHASE_KEYWORDS = [
   'stock purchase',
   'purchased stock',
   'bought stock',
+  'for stock',
   'wholesale',
   'from supplier',
   'from distributor',
@@ -463,6 +465,37 @@ export function parseVoiceTransaction(
 
   // Detect Intent
   let intent: ParsedIntentType = 'unknown';
+
+  const isMemoryPhrase =
+    /\b(remember|remind me|keep in mind|don'?t forget|note that|yaad rakhna|yaad rakho|gurthunchuko|gurthu pettuko|gurthupettuko)\b/i.test(
+      cleanTranscript
+    ) || /(याद\s*रखना|याद\s*रखो|గుర్తుంచుకో|గుర్తు\s*పెట్టుకో|గుర్తుపెట్టుకో)/.test(cleanTranscript);
+
+  if (isMemoryPhrase) {
+    return {
+      draftId: makeId('draft'),
+      intent: 'unknown',
+      language,
+      originalTranscript: cleanTranscript,
+      customerId: null,
+      customerName: '',
+      supplierName: '',
+      items: [],
+      totalAmount: null,
+      cashPaid: null,
+      udhaarAmount: null,
+      paymentMethod: 'cash',
+      expenseCategory: 'Miscellaneous',
+      notes: cleanTranscript,
+      clarifications: [
+        {
+          field: 'intent',
+          prompt: 'Memory command detected; handled by Voice Memory Store.',
+        },
+      ],
+      confidenceNote: 'Memory phrase excluded from transaction parsing.',
+    };
+  }
 
   const hasProductAddTerm = PRODUCT_ADD_KEYWORDS.some((kw) => lower.includes(kw));
   const hasStockAdjustTerm = STOCK_ADJUST_KEYWORDS.some((kw) => lower.includes(kw));

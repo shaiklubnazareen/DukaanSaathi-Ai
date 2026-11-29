@@ -21,6 +21,7 @@ import {
   roundMoney,
 } from './format';
 import { answerShopQuestion } from './shopQuery';
+import { detectUtteranceLanguage, handleMemoryCommand } from './voiceMemory';
 import { parseVoiceTransaction } from './voiceParser';
 
 export type ConversationMachineState =
@@ -50,6 +51,7 @@ export interface ConversationTurnResult {
   awaitingClarification: boolean;
   shouldStopSession?: boolean;
   statusTag: string;
+  responseLanguage?: VoiceLanguage;
   error?: string;
 }
 
@@ -1269,8 +1271,24 @@ export function processConversationalInput(
     };
   }
 
-  // 3. Check if it's a read-only Shop Query
-  const queryHit = detectQueryReply(input, lang, state, context);
+  // 3. Check Voice Memory Store intents (SAVE_MEMORY, RETRIEVE_MEMORY, UPDATE_MEMORY, DELETE_MEMORY)
+  const effectiveLang = detectUtteranceLanguage(input, lang);
+  const memoryResult = handleMemoryCommand(input, effectiveLang, state);
+  if (memoryResult.handled) {
+    return {
+      replyText: memoryResult.replyText,
+      spokenText: memoryResult.spokenText,
+      nextContext: { ...context, pendingDraft: null },
+      nextState: memoryResult.nextState,
+      awaitingConfirmation: false,
+      awaitingClarification: false,
+      statusTag: memoryResult.statusTag,
+      responseLanguage: memoryResult.language,
+    };
+  }
+
+  // 4. Check if it's a read-only Shop Query
+  const queryHit = detectQueryReply(input, effectiveLang, state, context);
   if (queryHit) {
     return {
       replyText: queryHit.replyText,
@@ -1279,14 +1297,15 @@ export function processConversationalInput(
       awaitingConfirmation: false,
       awaitingClarification: false,
       statusTag: queryHit.statusTag,
+      responseLanguage: effectiveLang,
     };
   }
 
-  // 4. Parse as a new Shop Transaction / Action
-  const draft = parseVoiceTransaction(input, lang, state.products, state.customers);
+  // 5. Parse as a new Shop Transaction / Action
+  const draft = parseVoiceTransaction(input, effectiveLang, state.products, state.customers);
 
   if (draft.clarifications.length > 0) {
-    const clarMsg = buildClarificationPrompt(draft, lang);
+    const clarMsg = buildClarificationPrompt(draft, effectiveLang);
     return {
       replyText: clarMsg,
       spokenText: clarMsg,
@@ -1298,10 +1317,11 @@ export function processConversationalInput(
       awaitingConfirmation: false,
       awaitingClarification: true,
       statusTag: 'Clarification Needed',
+      responseLanguage: effectiveLang,
     };
   }
 
-  const confirmMsg = buildConfirmationPrompt(draft, lang);
+  const confirmMsg = buildConfirmationPrompt(draft, effectiveLang);
   return {
     replyText: confirmMsg,
     spokenText: confirmMsg,
@@ -1314,5 +1334,6 @@ export function processConversationalInput(
     awaitingConfirmation: true,
     awaitingClarification: false,
     statusTag: 'Confirm Transaction',
+    responseLanguage: effectiveLang,
   };
 }

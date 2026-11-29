@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bookmark,
   CheckCircle2,
   Edit3,
   FileText,
@@ -24,7 +25,8 @@ import {
   ShopState,
   VoiceLanguage,
 } from '../types';
-import { formatINR, makeId, roundMoney } from '../utils/format';
+import { deleteShopMemory } from '../storage/shopStore';
+import { formatDateTime, formatINR, makeId, roundMoney } from '../utils/format';
 import {
   getAvailableVoices,
   selectVoiceForLanguage,
@@ -118,6 +120,16 @@ const CONVERSATION_EXAMPLES: { lang: VoiceLanguage; label: string; text: string 
     lang: 'te-IN',
     label: 'Telugu: Sales Query',
     text: 'Ee roju entha sale ayindi?',
+  },
+  {
+    lang: 'en-IN',
+    label: 'Remember Closed Sunday',
+    text: 'Remember that my shop is closed every Sunday.',
+  },
+  {
+    lang: 'en-IN',
+    label: 'Ask Closed Day',
+    text: 'Which day is my shop closed?',
   },
 ];
 
@@ -429,11 +441,13 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
         setActionError(turn.error);
       }
 
+      const replyLang = turn.responseLanguage || activeLang;
+
       const assistantMsg: ConversationMessage = {
         id: makeId('msg'),
         role: 'assistant',
         text: turn.replyText,
-        language: activeLang,
+        language: replyLang,
         timestamp: new Date().toISOString(),
         billId: turn.savedBillId,
         statusTag: turn.statusTag,
@@ -447,7 +461,7 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
           ? 'AWAITING_CONFIRMATION'
           : 'IDLE';
 
-      speakResponse(turn.spokenText, activeLang, postSpeechState);
+      speakResponse(turn.spokenText, replyLang, postSpeechState);
     },
     [clearResumeTimer, onStateUpdated, scheduleSingleResumeIfContinuous, setMachine, speakResponse]
   );
@@ -1482,6 +1496,70 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
           </div>
         </section>
       )}
+
+      {/* Persistent Voice Memory Store */}
+      <section
+        aria-label="Saved Shop Memories"
+        className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 space-y-3"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Bookmark className="w-5 h-5 text-blue-900 shrink-0" />
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                Saved Shop Memories ({(state.memories || []).length})
+              </h3>
+              <p className="text-xs text-slate-500">
+                Shop hours, supplier schedules, and reminders saved by voice — never mixed with
+                transactions.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {(state.memories || []).length === 0 ? (
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs sm:text-sm text-slate-600">
+            No shop memories saved yet. Try saying &ldquo;Remember that my shop is closed every
+            Sunday.&rdquo; or &ldquo;My supplier visits every Monday.&rdquo;
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {(state.memories || []).map((mem) => (
+              <div
+                key={mem.id}
+                className="flex items-start justify-between gap-3 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="text-sm sm:text-base font-semibold text-slate-900 break-words">
+                    {mem.content}
+                  </div>
+                  <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-blue-900 uppercase">
+                      {mem.category.replace('_', ' ')}
+                    </span>
+                    <span>·</span>
+                    <span>Saved {formatDateTime(mem.updatedAt || mem.createdAt)}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = deleteShopMemory(stateRef.current, mem.id);
+                    if (res.ok) {
+                      stateRef.current = res.state;
+                      onStateUpdated(res.state, `Deleted memory: ${mem.content}`);
+                    }
+                  }}
+                  aria-label={`Delete memory: ${mem.content}`}
+                  className="min-h-[36px] min-w-[36px] p-2 rounded-xl border border-slate-200 bg-white hover:bg-red-50 hover:border-red-200 text-slate-600 hover:text-red-700 transition-colors shrink-0 flex items-center justify-center"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

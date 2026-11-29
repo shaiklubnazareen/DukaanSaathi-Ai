@@ -196,7 +196,7 @@ export const AskShopView: React.FC<AskShopViewProps> = ({ state }) => {
 
       setHistory((prev) => [...prev, result]);
       setQuestionInput('');
-      speakAnswer(result.spokenText, activeLang);
+      speakAnswer(result.spokenText, result.language || activeLang);
     },
     [speakAnswer]
   );
