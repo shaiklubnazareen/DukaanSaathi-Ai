@@ -14,14 +14,31 @@ import {
 import { transliterateIndicWord } from './shopQuery';
 import { parseVoiceTransaction } from './voiceParser';
 
+type LanguageMap<T> = {
+  en: T;
+  hi: T;
+  te: T;
+  ta: T;
+  kn: T;
+  ml: T;
+  mr: T;
+  bn: T;
+};
+
 export function detectUtteranceLanguage(
   text: string,
   fallback: VoiceLanguage
 ): VoiceLanguage {
   if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';
   if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN';
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN';
+  if (/[\u0D00-\u0D7F]/.test(text)) return 'ml-IN';
+  if (/[\u0980-\u09FF]/.test(text)) return 'bn-IN';
+  if (/[\u0A00-\u0A7F]/.test(text)) return fallback;
 
   const lower = text.toLowerCase();
+
   if (
     /\b(yaad|rakhna|rakho|dilana|dukaan|rehti|rehta|khulti|khulta|kitne baje|kis din|kab aata|hata do|hatao|mita do|badal|badlo|bhool jao|meri|mera|batayein|batao)\b/.test(
       lower
@@ -29,6 +46,7 @@ export function detectUtteranceLanguage(
   ) {
     return 'hi-IN';
   }
+
   if (
     /\b(gurthunchuko|gurthu|pettuko|gurthupettuko|gurthunchaku|marchipo|tolaginchu|teeseyyi|eppudu|ye roju|ae roju|untundi|terustaru|terustam|moosi|cheppu|aadivaram|somavaram|marchu|marcheyyi|maa shop)\b/.test(
       lower
@@ -37,13 +55,68 @@ export function detectUtteranceLanguage(
     return 'te-IN';
   }
 
+  if (
+    /\b(ninaivu|nyabagam|vaithu|vechuko|marakka|marandhu|kadai|eppadi|enna|epothu)\b/.test(
+      lower
+    )
+  ) {
+    return 'ta-IN';
+  }
+
+  if (
+    /\b(guruthu|nenapu|ittuko|mareyabeda|angadi|hege|yaavaga|heli)\b/.test(
+      lower
+    )
+  ) {
+    return 'kn-IN';
+  }
+
+  if (
+    /\b(ormikkuka|orkuka|marakkaruthu|kadha|kadayil|eppol|parayuka)\b/.test(
+      lower
+    )
+  ) {
+    return 'ml-IN';
+  }
+
+  if (
+    /\b(aathvan|lakshat|theva|dukkan|sanga|kadhi|sang)\b/.test(
+      lower
+    )
+  ) {
+    return 'mr-IN';
+  }
+
+  if (
+    /\b(mone|mone rakh|rakhbe|dokaan|kobe|bolun|bhule)\b/.test(
+      lower
+    )
+  ) {
+    return 'bn-IN';
+  }
+
   return fallback;
 }
 
-function pickLang<T>(lang: VoiceLanguage, map: { en: T; hi: T; te: T }): T {
-  if (lang === 'hi-IN') return map.hi;
-  if (lang === 'te-IN') return map.te;
-  return map.en;
+function pickLang<T>(lang: VoiceLanguage, map: LanguageMap<T>): T {
+  switch (lang) {
+    case 'hi-IN':
+      return map.hi;
+    case 'te-IN':
+      return map.te;
+    case 'ta-IN':
+      return map.ta;
+    case 'kn-IN':
+      return map.kn;
+    case 'ml-IN':
+      return map.ml;
+    case 'mr-IN':
+      return map.mr;
+    case 'bn-IN':
+      return map.bn;
+    default:
+      return map.en;
+  }
 }
 
 function toSecondPersonDisplay(content: string, lang: VoiceLanguage): string {
@@ -85,7 +158,7 @@ function toSecondPersonDisplay(content: string, lang: VoiceLanguage): string {
       .replace(/\bnaku\b/g, 'meeku');
   }
 
-  // English first-person -> second-person natural phrasing
+  // English first-person to second-person phrasing.
   text = text
     .replace(/\bMy\b/g, 'Your')
     .replace(/\bmy\b/g, 'your')
@@ -97,6 +170,7 @@ function toSecondPersonDisplay(content: string, lang: VoiceLanguage): string {
   if (/^[a-z]/.test(text)) {
     text = text.charAt(0).toUpperCase() + text.slice(1);
   }
+
   return text;
 }
 
@@ -114,7 +188,8 @@ const CONCEPT_SYNONYMS: Record<string, string> = {
   dukaan: 'shop',
   dukan: 'shop',
   angadi: 'shop',
-  // Closed / Holiday
+
+  // Closed / holiday
   close: 'closed',
   closed: 'closed',
   closes: 'closed',
@@ -128,6 +203,7 @@ const CONCEPT_SYNONYMS: Record<string, string> = {
   moosi: 'closed',
   musi: 'closed',
   selavu: 'closed',
+
   // Open
   open: 'open',
   opens: 'open',
@@ -140,6 +216,7 @@ const CONCEPT_SYNONYMS: Record<string, string> = {
   terustaru: 'open',
   terustam: 'open',
   teruchukuntundi: 'open',
+
   // Time
   time: 'time',
   timing: 'time',
@@ -151,7 +228,8 @@ const CONCEPT_SYNONYMS: Record<string, string> = {
   gantalaku: 'time',
   gantalu: 'time',
   samayam: 'time',
-  // Days of week
+
+  // Weekdays
   sunday: 'sunday',
   ravivar: 'sunday',
   ravivaar: 'sunday',
@@ -183,7 +261,8 @@ const CONCEPT_SYNONYMS: Record<string, string> = {
   shanivar: 'saturday',
   shanivaar: 'saturday',
   shanivaram: 'saturday',
-  // Frequency / Day
+
+  // Frequency
   day: 'day',
   din: 'day',
   roju: 'day',
@@ -191,7 +270,8 @@ const CONCEPT_SYNONYMS: Record<string, string> = {
   har: 'every',
   prati: 'every',
   prathi: 'every',
-  // Supplier / Visit
+
+  // Supplier / visit
   supplier: 'supplier',
   distributor: 'supplier',
   wholesaler: 'supplier',
@@ -205,7 +285,8 @@ const CONCEPT_SYNONYMS: Record<string, string> = {
   vastadu: 'visit',
   vastaru: 'visit',
   vastundi: 'visit',
-  // Order / Reminder / Tomorrow
+
+  // Orders
   order: 'order',
   mangwana: 'order',
   mangana: 'order',
@@ -215,6 +296,7 @@ const CONCEPT_SYNONYMS: Record<string, string> = {
   repu: 'tomorrow',
   today: 'today',
   aaj: 'today',
+
   // Products
   rice: 'rice',
   chawal: 'rice',
@@ -239,6 +321,7 @@ const CONCEPT_SYNONYMS: Record<string, string> = {
 };
 
 const INDIC_CONCEPT_REPLACEMENTS: [RegExp, string][] = [
+  // Hindi
   [/दुकान|शॉप/g, ' shop '],
   [/बंद/g, ' closed '],
   [/खुलती|खुलता|खुलते|खोलते/g, ' open '],
@@ -260,6 +343,7 @@ const INDIC_CONCEPT_REPLACEMENTS: [RegExp, string][] = [
   [/चीनी|शक्कर/g, ' sugar '],
   [/तेल/g, ' oil '],
   [/दूध/g, ' milk '],
+
   // Telugu
   [/షాప్|దుకాణం|అంగడి/g, ' shop '],
   [/మూసి|మూత|సెలవు/g, ' closed '],
@@ -282,27 +366,121 @@ const INDIC_CONCEPT_REPLACEMENTS: [RegExp, string][] = [
   [/చక్కెర|పంచదార/g, ' sugar '],
   [/నూనె/g, ' oil '],
   [/పాలు/g, ' milk '],
+
+  // Tamil
+  [/கடை|கடைக்கு|கடையில்/g, ' shop '],
+  [/மூடு|மூடுகிறது|மூடப்படும்|விடுமுறை/g, ' closed '],
+  [/திற|திறக்கும்|திறக்கிறது/g, ' open '],
+  [/ஞாயிறு|ஞாயிற்றுக்கிழமை/g, ' sunday '],
+  [/திங்கள்|திங்கட்கிழமை/g, ' monday '],
+  [/செவ்வாய்|செவ்வாய்க்கிழமை/g, ' tuesday '],
+  [/புதன்|புதன்கிழமை/g, ' wednesday '],
+  [/வியாழன்|வியாழக்கிழமை/g, ' thursday '],
+  [/வெள்ளி|வெள்ளிக்கிழமை/g, ' friday '],
+  [/சனி|சனிக்கிழமை/g, ' saturday '],
+  [/நாள்/g, ' day '],
+  [/ஒவ்வொரு/g, ' every '],
+  [/நேரம்|மணி/g, ' time '],
+  [/சப்ளையர்|விநியோகஸ்தர்/g, ' supplier '],
+  [/வருகிறார்|வருவார்|வரும்/g, ' visit '],
+  [/ஆர்டர்|வாங்க/g, ' order '],
+  [/நாளை/g, ' tomorrow '],
+  [/அரிசி/g, ' rice '],
+  [/சர்க்கரை/g, ' sugar '],
+  [/எண்ணெய்/g, ' oil '],
+  [/பால்/g, ' milk '],
+
+  // Kannada
+  [/ಅಂಗಡಿ|ದುಕಾಣ/g, ' shop '],
+  [/ಮುಚ್ಚು|ಮುಚ್ಚಿರುತ್ತದೆ|ರಜೆ/g, ' closed '],
+  [/ತೆರೆ|ತೆರೆಯುತ್ತದೆ|ತೆರೆದಿರುತ್ತದೆ/g, ' open '],
+  [/ಭಾನುವಾರ/g, ' sunday '],
+  [/ಸೋಮವಾರ/g, ' monday '],
+  [/ಮಂಗಳವಾರ/g, ' tuesday '],
+  [/ಬುಧವಾರ/g, ' wednesday '],
+  [/ಗುರುವಾರ/g, ' thursday '],
+  [/ಶುಕ್ರವಾರ/g, ' friday '],
+  [/ಶನಿವಾರ/g, ' saturday '],
+  [/ದಿನ/g, ' day '],
+  [/ಪ್ರತಿ/g, ' every '],
+  [/ಸಮಯ|ಗಂಟೆ/g, ' time '],
+  [/ಸರಬರಾಜುದಾರ|ಸಪ್ಲೈಯರ್/g, ' supplier '],
+  [/ಬರುತ್ತಾರೆ|ಬರುತ್ತಾನೆ|ಬರುತ್ತದೆ/g, ' visit '],
+  [/ಆರ್ಡರ್/g, ' order '],
+  [/ನಾಳೆ/g, ' tomorrow '],
+  [/ಅಕ್ಕಿ/g, ' rice '],
+  [/ಸಕ್ಕರೆ/g, ' sugar '],
+  [/ಎಣ್ಣೆ/g, ' oil '],
+  [/ಹಾಲು/g, ' milk '],
+
+  // Malayalam
+  [/കട|കടയിൽ|കടയ്ക്ക്/g, ' shop '],
+  [/അടയ്ക്ക|അടച്ച|അവധി/g, ' closed '],
+  [/തുറക്ക|തുറക്കും|തുറന്ന/g, ' open '],
+  [/ഞായറാഴ്ച/g, ' sunday '],
+  [/തിങ്കളാഴ്ച/g, ' monday '],
+  [/ചൊവ്വാഴ്ച/g, ' tuesday '],
+  [/ബുധനാഴ്ച/g, ' wednesday '],
+  [/വ്യാഴാഴ്ച/g, ' thursday '],
+  [/വെള്ളിയാഴ്ച/g, ' friday '],
+  [/ശനിയാഴ്ച/g, ' saturday '],
+  [/ദിവസം/g, ' day '],
+  [/എല്ലാ/g, ' every '],
+  [/സമയം|മണി/g, ' time '],
+  [/സപ്ലയർ|വിതരണക്കാരൻ/g, ' supplier '],
+  [/വരുന്നു|വരും/g, ' visit '],
+  [/ഓർഡർ/g, ' order '],
+  [/നാളെ/g, ' tomorrow '],
+  [/അരി/g, ' rice '],
+  [/പഞ്ചസാര/g, ' sugar '],
+  [/എണ്ണ/g, ' oil '],
+  [/പാൽ/g, ' milk '],
+
+  // Bengali
+  [/দোকান/g, ' shop '],
+  [/বন্ধ/g, ' closed '],
+  [/খোলে|খোলা/g, ' open '],
+  [/রবিবার/g, ' sunday '],
+  [/সোমবার/g, ' monday '],
+  [/মঙ্গলবার/g, ' tuesday '],
+  [/বুধবার/g, ' wednesday '],
+  [/বৃহস্পতিবার/g, ' thursday '],
+  [/শুক্রবার/g, ' friday '],
+  [/শনিবার/g, ' saturday '],
+  [/দিন/g, ' day '],
+  [/প্রতি/g, ' every '],
+  [/সময়|ঘণ্টা/g, ' time '],
+  [/সরবরাহকারী/g, ' supplier '],
+  [/আসে|আসেন/g, ' visit '],
+  [/অর্ডার/g, ' order '],
+  [/আগামীকাল/g, ' tomorrow '],
+  [/চাল/g, ' rice '],
+  [/চিনি/g, ' sugar '],
+  [/তেল/g, ' oil '],
+  [/দুধ/g, ' milk '],
 ];
 
 const STOP_KEYWORDS = new Set([
-  'remember', 'that', 'remind', 'me', 'to', 'please', 'keep', 'in', 'mind', 'note',
-  'my', 'your', 'the', 'is', 'are', 'was', 'at', 'on', 'a', 'an', 'for', 'of', 'i',
-  'need', 'which', 'what', 'when', 'where', 'who', 'does', 'do', 'did', 'ask', 'you',
-  'about', 'memory', 'reminder', 'update', 'change', 'edit', 'modify', 'delete',
-  'remove', 'forget', 'erase', 'clear', 'now', 'actually', 'from', 'instead',
-  'meri', 'mera', 'mere', 'aapki', 'aapka', 'aapke', 'kis', 'kab', 'kya', 'hai', 'hain',
-  'rehti', 'rehta', 'ka', 'ke', 'ki', 'ko', 'se', 'ab', 'karo', 'kar', 'do',
-  'hata', 'hatao', 'mita', 'badal', 'badlo', 'badalkar', 'jagah', 'wali', 'wala', 'baat',
-  'maa', 'naa', 'mee', 'ye', 'ae', 'eppudu', 'untundi', 'undi', 'emi', 'em', 'cheppu', 'tell',
-  'yaad', 'rakhna', 'rakho', 'mat', 'bhool', 'jao', 'gurthunchuko', 'gurthu', 'pettuko',
-  'gurthunchaku', 'marchipo', 'tolaginchu', 'teeseyyi', 'teesi', 'marchu', 'marcheyyi',
-  'ippudu', 'badulu', 'ani', 'padti', 'padta', 'cheyyi', 'cheyandi',
+  'remember', 'that', 'remind', 'me', 'to', 'please', 'keep', 'in', 'mind',
+  'note', 'my', 'your', 'the', 'is', 'are', 'was', 'at', 'on', 'a', 'an',
+  'for', 'of', 'i', 'need', 'which', 'what', 'when', 'where', 'who', 'does',
+  'do', 'did', 'ask', 'you', 'about', 'memory', 'reminder', 'update', 'change',
+  'edit', 'modify', 'delete', 'remove', 'forget', 'erase', 'clear', 'now',
+  'actually', 'from', 'instead', 'meri', 'mera', 'mere', 'aapki', 'aapka',
+  'aapke', 'kis', 'kab', 'kya', 'hai', 'hain', 'rehti', 'rehta', 'ka', 'ke',
+  'ki', 'ko', 'se', 'ab', 'karo', 'kar', 'do', 'hata', 'hatao', 'mita',
+  'badal', 'badlo', 'badalkar', 'jagah', 'wali', 'wala', 'baat', 'maa', 'naa',
+  'mee', 'ye', 'ae', 'eppudu', 'untundi', 'undi', 'emi', 'em', 'cheppu',
+  'tell', 'yaad', 'rakhna', 'rakho', 'mat', 'bhool', 'jao', 'gurthunchuko',
+  'gurthu', 'pettuko', 'gurthunchaku', 'marchipo', 'tolaginchu', 'teeseyyi',
+  'teesi', 'marchu', 'marcheyyi', 'ippudu', 'badulu', 'ani', 'padti', 'padta',
+  'cheyyi', 'cheyandi',
 ]);
 
 export function extractMemoryKeywords(text: string): string[] {
   let working = text
     .toLowerCase()
-    .replace(/[?!.,।'"()\-–—:;/\\]+/g, ' ')
+    .replace(/[?!.,।'"()\-–—:;/]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -318,21 +496,28 @@ export function extractMemoryKeywords(text: string): string[] {
     if (!roman) continue;
     const mapped = CONCEPT_SYNONYMS[roman] || roman;
     if (STOP_KEYWORDS.has(mapped)) continue;
-    if (mapped.length >= 2) {
-      keywords.add(mapped);
-    }
+    if (mapped.length >= 2) keywords.add(mapped);
   }
 
   return Array.from(keywords);
 }
 
-export function classifyMemoryCategory(text: string, keywords: string[]): MemoryCategory {
+export function classifyMemoryCategory(
+  text: string,
+  keywords: string[]
+): MemoryCategory {
   const kSet = new Set(keywords);
   const lower = text.toLowerCase();
 
-  if (kSet.has('supplier') || /supplier|distributor|wholesaler|सप्लायर|సప్లయర్/.test(lower)) {
+  if (
+    kSet.has('supplier') ||
+    /supplier|distributor|wholesaler|सप्लायर|సప్లయర్|சப்ளையர்|ಸರಬರಾಜುದಾರ|വിതരണക്കാരൻ|সরবরাহকারী/.test(
+      lower
+    )
+  ) {
     return 'supplier';
   }
+
   if (
     kSet.has('shop') ||
     kSet.has('closed') ||
@@ -348,6 +533,7 @@ export function classifyMemoryCategory(text: string, keywords: string[]): Memory
   ) {
     return 'shop_schedule';
   }
+
   if (
     kSet.has('order') ||
     kSet.has('rice') ||
@@ -359,6 +545,7 @@ export function classifyMemoryCategory(text: string, keywords: string[]): Memory
   ) {
     return 'inventory_reminder';
   }
+
   return 'general_reminder';
 }
 
@@ -369,7 +556,7 @@ export function extractMemoryPayload(raw: string): {
 } {
   let cleaned = raw.trim();
 
-  // Strip leading/trailing memory save, update & reminder wrappers in EN, HI, and TE
+  // English wrappers
   cleaned = cleaned
     .replace(
       /^(?:please\s+)?(?:update|change|edit|modify|correct)\s+(?:the\s+|my\s+)?(?:memory|reminder|note)\s*(?:that\s+|to\s+|:|-)?\s*/i,
@@ -384,47 +571,88 @@ export function extractMemoryPayload(raw: string): {
       ''
     )
     .replace(
-      /^(?:please\s+)?(?:remember\s+(?:that\s+)?|remind\s+me\s+(?:that\s+|to\s+)?|keep\s+in\s+mind\s+(?:that\s+)?|don'?t\s+forget\s+(?:that\s+|to\s+)?|note\s+(?:that|down)\s+|save\s+(?:this\s+)?memory\s*:?\s*)/i,
+      /^(?:please\s+)?(?:remember\s+(?:that\s+)?|remind\s+me\s+(?:that\s+|to\s+)?|keep\s+in\s+mind\s+(?:that\s+)?|don't\s+forget\s+(?:that\s+|to\s+)?|note\s+(?:that|down)\s+|save\s+(?:this\s+)?memory\s*:?\s*)/i,
+      ''
+    );
+
+  // Hindi wrappers
+  cleaned = cleaned
+    .replace(
+      /^(?:मेमोरी\s*(?:अपडेट|बदलो|बदलें)|रिमाइंडर\s*(?:अपडेट|बदलो|बदलें)|अपडेट\s*(?:करो|करें|करना)|बदल\sकर)\s*(?:कि|की|:|-|,)?\s*/i,
       ''
     )
     .replace(
-      /^(?:मेमोरी\s*(?:अपडेट|बदलो|बदलें)|रिमाइंडर\s*(?:अपडेट|बदलो|बदलें)|अपडेट\s*(?:करो|करें|करना)|बदल\s*कर)\s*(?:कि|की|:|-|,)?\s*/i,
+      /^(?:याद\sरखना|याद\sरखो|याद\sदिलाना|ध्यान\sरखना|नोट\sकर\sलो|yaad\srakhna|yaad\srakho|yaad\sdilana|dhyan\srakhna|update\skaro|memory\supdate\skaro|memory\sbadal\sdo)\s*(?:कि|की|ki|,|:|-)?\s*/i,
       ''
-    )
-    .replace(
-      /^(?:याद\s*रखना|याद\s*रखो|याद\s*दिलाना|ध्यान\s*रखना|नोट\s*कर\s*लो|yaad\s*rakhna|yaad\s*rakho|yaad\s*dilana|dhyan\s*rakhna|update\s*karo|memory\s*update\s*karo|memory\s*badal\s*do)\s*(?:कि|की|ki|,|:|-)?\s*/i,
-      ''
-    )
+    );
+
+  // Telugu wrappers
+  cleaned = cleaned
     .replace(
       /^(?:మెమరీ\s*(?:అప్డేట్|మార్చు|మార్చండి)|రిమైండర్\s*(?:అప్డేట్|మార్చు)|అప్డేట్\s*(?:చెయ్యి|చేయండి))\s*(?:అని|:|-|,)?\s*/i,
       ''
     )
     .replace(
-      /^(?:గుర్తుంచుకో|గుర్తు\s*పెట్టుకో|గుర్తుపెట్టుకో|గుర్తు\s*చేయి|gurthunchuko|gurthu\s*pettuko|gurthupettuko|memory\s*marchu|update\s*cheyyi)\s*(?:అని|ani|,|:|-)?\s*/i,
+      /^(?:గుర్తుంచుకో|గుర్తు\sపెట్టుకో|గుర్తుపెట్టుకో|గుర్తు\sచేయి|gurthunchuko|gurthu\spettuko|gurthupettuko|memory\smarchu|update\scheyyi)\s*(?:అని|ani|,|:|-)?\s*/i,
       ''
+    );
+
+  // Tamil wrappers
+  cleaned = cleaned.replace(
+    /^(?:நினைவில்\sவைத்துக்கொள்|நினைவில்\sவை|மறக்காதே|நினைவூட்டு)\s*/i,
+    ''
+  );
+
+  // Kannada wrappers
+  cleaned = cleaned.replace(
+    /^(?:ನೆನಪಿಟ್ಟುಕೋ|ನೆನಪಿಡಿ|ಮರೆಯಬೇಡ|ನೆನಪಿಸು)\s*/i,
+    ''
+  );
+
+  // Malayalam wrappers
+  cleaned = cleaned.replace(
+    /^(?:ഓർമ്മിക്കുക|ഓർത്തുവയ്ക്കുക|മറക്കരുത്|ഓർമ്മിപ്പിക്കുക)\s*/i,
+    ''
+  );
+
+  // Marathi wrappers
+  cleaned = cleaned.replace(
+    /^(?:लक्षात\sठेवा|लक्षात\sठेव|आठवण\sठेवा|विसरू\sनका)\s*/i,
+    ''
+  );
+
+  // Bengali wrappers
+  cleaned = cleaned.replace(
+    /^(?:মনে\sরাখুন|মনে\sরাখ|ভুলবেন\sনা|মনে\sকরিয়ে\sদিন)\s*/i,
+    ''
+  );
+
+  cleaned = cleaned
+    .replace(/[.,।!]\s*$/i, '')
+    .replace(
+      /\bfrom\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|\d{1,2}(?::\d{2})?\s(?:am|pm)?)\s+to\s+/i,
+      ' is '
     )
     .replace(
-      /[.,।!\s]*(?:याद\s*रखना|याद\s*रखो|अपडेट\s*करो|बदल\s*दो|yaad\s*rakhna|yaad\s*rakho|update\s*karo|badal\s*do|గుర్తుంచుకో|గుర్తు\s*పెట్టుకో|గుర్తుపెట్టుకో|అని\s*మార్చు|అప్డేట్\s*చెయ్యి|gurthunchuko|gurthu\s*pettuko|ani\s*marchu|marchu)[.,।!\s]*$/i,
-      ''
+      /\b(shop\s+(?:closed|closing|open|opening)\s+day|supplier\s+visit\s+day|opening\s+time|closing\s+time)\s+to\s+/i,
+      '$1 is '
     )
-    .replace(/\bfrom\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s+to\s+/i, ' is ')
-    .replace(/\b(shop\s+(?:closed|closing|open|opening)\s+day|supplier\s+visit\s+day|opening\s+time|closing\s+time)\s+to\s+/i, '$1 is ')
     .replace(/^[,.\-:\s]+/, '')
     .trim();
 
-  if (!cleaned) {
-    cleaned = raw.trim();
-  }
+  if (!cleaned) cleaned = raw.trim();
 
   if (/^[a-z]/.test(cleaned)) {
     cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
   }
+
   if (!/[.!?।]$/.test(cleaned)) {
     cleaned = `${cleaned}.`;
   }
 
   const keywords = extractMemoryKeywords(cleaned);
   const category = classifyMemoryCategory(cleaned, keywords);
+
   return { content: cleaned, keywords, category };
 }
 
@@ -436,7 +664,7 @@ function isClearAllMemories(text: string): boolean {
     /\b(sab|saari|sari|sabhi|anni)\s+(?:memory|memories|reminder|reminders)\s+(?:delete|remove|clear|hata|saaf|teeseyyi|tolaginchu)\b/i.test(
       text
     ) ||
-    /(सारी\s*मेमोरी|सभी\s*मेमोरी|सब\s*यादें|అన్నీ\s*మెమరీ|అన్ని\s*మెమరీలు).*(?:डिलीट|हटा|साफ|मिटा|డిలీట్|తొలగించు|తీసేయి)/.test(
+    /(सारी\sमेमोरी|सभी\sमेमोरी|सब\sयादें|అన్నీ\sమెమరీ|అన్ని\sమెమరీలు|எல்லா\sநினைவுகள்|ಎಲ್ಲಾ\sನೆನಪುಗಳು|എല്ലാ\sഓർമ്മകൾ|सर्व\sमेमरी|সব\sমেমরি).*(?:डिलीट|हटा|साफ|मिटा|డిలీట్|తొలగించు|తీసేయి|நீக்கு|ಅಳಿಸು|ഇല്ലാതാക്കുക|delete|কেটে)/.test(
       text
     )
   );
@@ -445,15 +673,19 @@ function isClearAllMemories(text: string): boolean {
 function isExplicitDeleteMemory(text: string): boolean {
   if (isClearAllMemories(text)) return true;
 
-  // Protect inventory/transaction statements from false positive on "remove" / "delete"
-  if (/\b(from stock|to stock|stock|product|bill|invoice|sale|udhaar|udhar|appu)\b/i.test(text)) {
+  // Protect stock/transaction statements from memory-delete classification.
+  if (
+    /\b(from stock|to stock|stock|product|bill|invoice|sale|udhaar|udhar|appu)\b/i.test(
+      text
+    )
+  ) {
     if (!/\b(memory|reminder|yaad|gurthu|remember)\b/i.test(text)) {
       return false;
     }
   }
 
   return (
-    /\b(forget|delete memory|remove memory|clear memory|erase memory|delete reminder|remove reminder|clear reminder|don'?t remind me|bhool jao|yaad mat rakho|mat yaad rakho|marchipo|gurthu unchaku|gurthunchaku|gurthu pettukoku)\b/i.test(
+    /\b(forget|delete memory|remove memory|clear memory|erase memory|delete reminder|remove reminder|clear reminder|don't remind me|bhool jao|yaad mat rakho|mat yaad rakho|marchipo|gurthu unchaku|gurthunchaku|gurthu pettukoku)\b/i.test(
       text
     ) ||
     (/\b(delete|remove|erase|clear|hata do|hatao|mita do|tolaginchu|teeseyyi|teesi veyyi)\b/i.test(
@@ -462,7 +694,7 @@ function isExplicitDeleteMemory(text: string): boolean {
       /\b(memory|reminder|note|yaad|gurthu|closed|open|timing|supplier|order|sunday|monday|tuesday|wednesday|thursday|friday|saturday|rice|sugar|milk|oil)\b/i.test(
         text
       )) ||
-    /(भूल\s*जाओ|याद\s*मत\s*रखो|मत\s*याद\s*रखो|मेमोरी\s*(?:डिलीट|हटा|मिटा|साफ)|रिमाइंडर\s*(?:डिलीट|हटा|मिटा)|हटा\s*दो|डिलीट\s*करो|मिटा\s*दो|మర్చిపో|గుర్తు\s*ఉంచకు|గుర్తుంచుకోకు|మెమరీ\s*(?:తొలగించు|తీసేయి|డిలీట్)|రిమైండర్\s*(?:తొలగించు|తీసేయి|డిలీట్)|తొలగించు|తీసేయి)/.test(
+    /(भूल\sजाओ|याद\sमत\sरखो|मत\sयाद\sरखो|मेमोरी\s(?:डिलीट|हटा|मिटा|साफ)|रिमाइंडर\s*(?:डिलीट|हटा|मिटा)|हटा\sदो|डिलीट\sकरो|मिटा\sदो|మర్చిపో|గుర్తు\sఉంచకు|గుర్తుంచుకోకు|మెమరీ\s*(?:తొలగించు|తీసేయి|డిలీట్)|రిమైండర్\s*(?:తొలగించు|తీసేయి|డిలీట్)|தவிர்|நீக்கு|அழி|ನೆನಪನ್ನು\sಅಳಿಸು|ಅಳಿಸು|ഓർമ്മ\sമായ്ക്കുക|ഓർമ്മ\sനീക്കുക|लक्षात\sठेवू\sनका|मेमरी\sकाढ|মুছে\sদিন|মনে\sরাখবেন\sনা)/.test(
       text
     )
   );
@@ -483,11 +715,13 @@ function isExplicitUpdateMemory(text: string): boolean {
   }
 
   if (
-    (/\b(update|change|edit|badal|badlo|badalkar|marchu|marcheyyi)\b/i.test(lower) &&
+    (/\b(update|change|edit|badal|badlo|badalkar|marchu|marcheyyi)\b/i.test(
+      lower
+    ) &&
       /\b(memory|reminder|shop|dukaan|closed|open|opens|time|timing|supplier|order|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.test(
         lower
       )) ||
-    /(मेमोरी\s*(?:अपडेट|बदलो|बदलें)|रिमाइंडर\s*(?:अपडेट|बदलो)|समय\s*बदल|दुकान.*(?:बदल|की\s*जगह)|सप्लायर.*(?:बदल|की\s*जगह)|अब\s*मेरी\s*दुकान|మెమరీ\s*(?:అప్డేట్|మార్చు|మార్చండి)|రిమైండర్\s*(?:అప్డేట్|మార్చు)|షాప్.*(?:మార్చు|బదులు)|సప్లయర్.*(?:మార్చు|బదులు)|ఇప్పుడు\s*మా\s*షాప్|అని\s*మార్చు|అప్డేట్\s*చెయ్యి)/.test(
+    /(मेमोरी\s*(?:अपडेट|बदलो|बदलें)|रिमाइंडर\s*(?:अपडेट|बदलो)|समय\sबदल|दुकान.(?:बदल|की\sजगह)|सप्लायर.(?:बदल|की\sजगह)|अब\sमेरी\sदुकान|మెమరీ\s(?:అప్డేట్|మార్చు|మార్చండి)|రిమైండర్\s*(?:అప్డేట్|మార్చు)|షాప్.(?:మార్చు|బదులు)|సప్లయర్.(?:మార్చు|బదులు)|ఇప్పుడు\sమా\sషాప్|అని\sమార్చు|అప్డేట్\sచెయ్యి|நினைவில்\sமாற்ற|மாற்று|ನೆನಪು\sಬದಲಿಸು|ಬದಲಿಸು|ഓർമ്മ\sമാറ്റുക|മാറ്റുക|लक्षात\sबदल|बदल|মনে\sপরিবর্তন|পরিবর্তন)/.test(
       text
     )
   ) {
@@ -499,428 +733,4 @@ function isExplicitUpdateMemory(text: string): boolean {
 
 function isMemoryListQuestion(text: string): boolean {
   return (
-    /\b(what did i ask you to remember|what did i tell you to remember|what do you remember|show my memories|list memories|my memories|my reminders|what reminders|maine kya yaad|kya yaad rakhne|nenu em gurthu|em gurthunchukomannanu|saved memories)\b/i.test(
-      text
-    ) ||
-    /(मैंने\s*क्या\s*याद|क्या\s*याद\s*रखने|मेरी\s*यादें|सेव\s*की\s*गई\s*मेमोरी|నేను\s*ఏమి\s*గుర్తు|ఏమి\s*గుర్తుంచుకోమన్నాను|సేవ్\s*చేసిన\s*మెమరీలు)/.test(
-      text
-    )
-  );
-}
-
-function isMemoryRetrievalQuestion(text: string, memories: ShopMemory[]): boolean {
-  if (isMemoryListQuestion(text)) return true;
-
-  const lower = text.toLowerCase();
-  const isQuestion =
-    /[?]$/.test(text.trim()) ||
-    /\b(which|what|when|where|who|how|kis|kab|kaun|kya|kitne|ye|ae|eppudu|emi|em|tell me|batao|cheppu)\b/i.test(
-      lower
-    ) ||
-    /(किस|कब|क्या|कितने|कौन|कहाँ|ఏ\s*రోజు|ఎప్పుడు|ఎన్ని|ఏమి|ఎక్కడ|చెప్పు|बताओ)/.test(text);
-
-  if (!isQuestion) return false;
-
-  if (
-    /\b(closed|close|band|bandh|moosi|open|opens|opening|khulti|terichi|terustaru|timing|timings|baje|supplier|visit|order|remind|reminder|remember)\b/i.test(
-      lower
-    ) ||
-    /(बंद|खुलती|खोलते|सप्लायर|ऑर्डर|मूसी|మూసి|తెరిచి|తెరుస్తారు|సప్లయర్|ఆర్డర్|ఆదివారం|रविवार|గుర్తు)/.test(
-      text
-    )
-  ) {
-    return true;
-  }
-
-  const isBusinessMetric =
-    /\b(sale|sales|bikri|cash|udhaar|udhar|appu|baaki|stock|inventory|expense|kharcha|kharch|profit|report)\b/i.test(
-      lower
-    ) || /(सेल|बिक्री|कैश|उधार|स्टॉक|खर्च|అమ్మకాలు|క్యాష్|అప్పు|స్టాక్|ఖర్చు)/.test(text);
-
-  if (!isBusinessMetric && memories.length > 0) {
-    const matches = searchMemories(text, memories);
-    if (matches.length > 0 && matches[0].score >= 2) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-function hasFinancialTransactionSignal(text: string): boolean {
-  const lower = text.toLowerCase();
-  const hasRupeeOrDigitMoney =
-    /₹|\b(rs\.?|rupees|rupaye|rupayalu|रुपये|रुपए|రూపాయలు)\b/i.test(lower);
-  const hasTxVerb =
-    /\b(bought|sold|sell|paid|gave|repay|repayment|udhaar|udhar|appu|expense|kharcha|kharch|becha|becho|kharida|konnadu|diye|diya|ichadu|ichindi|add stock|deduct stock|new product)\b/i.test(
-      lower
-    ) ||
-    /(खरीदा|बेचा|बेचो|दिए|खर्च|उधार|కొన్నాడు|అమ్ము|ఇచ్చాడు|ఖర్చు|అప్పు)/.test(text);
-
-  return hasRupeeOrDigitMoney || hasTxVerb;
-}
-
-function isExplicitSaveMemory(text: string): boolean {
-  const lower = text.toLowerCase();
-  const hasExplicitTrigger =
-    /\b(remember|remind me|keep in mind|don'?t forget|note that|note down|save memory|yaad rakhna|yaad rakho|yaad dilana|dhyan rakhna|gurthunchuko|gurthu pettuko|gurthupettuko|note cheyyi)\b/i.test(
-      lower
-    ) ||
-    /(याद\s*रखना|याद\s*रखो|याद\s*दिलाना|ध्यान\s*रखना|नोट\s*कर\s*लो|గుర్తుంచుకో|గుర్తు\s*పెట్టుకో|గుర్తుపెట్టుకో|గుర్తు\s*చేయి|నోట్\s*చెయ్యి)/.test(
-      text
-    );
-
-  if (hasExplicitTrigger) return true;
-
-  const looksLikeQuestion =
-    /[?]$/.test(text.trim()) ||
-    /^(which|what|when|where|who|how|kis|kab|kaun|kya|ఏ|ఎప్పుడు)\b/i.test(text.trim());
-  if (looksLikeQuestion || hasFinancialTransactionSignal(text)) {
-    return false;
-  }
-
-  const isImplicitFact =
-    /\b(my shop|shop is closed|closed every|opens at|closes at|opening time|closing time|supplier visits|supplier comes|distributor comes|i need to order|need to order|meri dukaan|dukaan har|dukaan .* band|dukaan .* khulti|maa shop)\b/i.test(
-      lower
-    ) ||
-    /(मेरी\s*दुकान|दुकान\s*हर|बंद\s*रहती|खुलती\s*है|सप्लायर\s*हर|మా\s*షాప్|షాప్\s*ప్రతి|మూసి\s*ఉంటుంది|తెరుస్తారు)/.test(
-      text
-    );
-
-  return isImplicitFact;
-}
-
-export function classifyVoiceIntent(
-  rawInput: string,
-  state: ShopState
-): VoiceTopIntent {
-  const input = rawInput.trim();
-  if (!input) return 'GENERAL_QUERY';
-
-  // Memory intent classifier runs first and cleanly separates memory operations from transactions
-  if (isExplicitDeleteMemory(input)) return 'DELETE_MEMORY';
-  if (isExplicitUpdateMemory(input)) return 'UPDATE_MEMORY';
-  if (isMemoryRetrievalQuestion(input, state.memories || [])) return 'RETRIEVE_MEMORY';
-  if (isExplicitSaveMemory(input)) return 'SAVE_MEMORY';
-
-  const draft = parseVoiceTransaction(input, 'en-IN', state.products, state.customers);
-  if (draft.intent === 'sale') return 'SALES';
-  if (draft.intent === 'expense') return 'EXPENSE';
-  if (draft.intent === 'purchase' || draft.intent === 'stock_adjust' || draft.intent === 'product_add') {
-    return 'STOCK_UPDATE';
-  }
-  if (draft.intent === 'repayment' || draft.intent === 'udhaar_add') return 'UDHAR';
-
-  return 'GENERAL_QUERY';
-}
-
-export interface MemorySearchMatch {
-  memory: ShopMemory;
-  score: number;
-}
-
-export function searchMemories(query: string, memories: ShopMemory[]): MemorySearchMatch[] {
-  if (!memories.length) return [];
-  const qKeywords = extractMemoryKeywords(query);
-  const qSet = new Set(qKeywords);
-  const qLang = detectUtteranceLanguage(query, 'en-IN');
-
-  const scored: MemorySearchMatch[] = [];
-
-  for (const mem of memories) {
-    let score = 0;
-    const memKeywords = new Set(mem.normalizedKeywords);
-
-    for (const qk of qKeywords) {
-      if (memKeywords.has(qk)) {
-        score += qk === 'shop' || qk === 'every' || qk === 'day' ? 1 : 2;
-      } else if (mem.content.toLowerCase().includes(qk)) {
-        score += 1;
-      }
-    }
-
-    if ((qSet.has('closed') || qSet.has('open') || qSet.has('time')) && mem.category === 'shop_schedule') {
-      score += 1;
-    }
-    if (qSet.has('supplier') && mem.category === 'supplier') {
-      score += 2;
-    }
-    if (qSet.has('order') && mem.category === 'inventory_reminder') {
-      score += 2;
-    }
-
-    // Small disambiguation preference when multiple memories have the same concept score
-    if (score > 0 && mem.language === qLang) {
-      score += 0.25;
-    }
-
-    if (score >= 1.5) {
-      scored.push({ memory: mem, score });
-    }
-  }
-
-  return scored.sort((a, b) => b.score - a.score);
-}
-
-export interface MemoryExecutionResult {
-  handled: boolean;
-  intent: VoiceTopIntent;
-  replyText: string;
-  spokenText: string;
-  nextState?: ShopState;
-  statusTag: string;
-  language: VoiceLanguage;
-}
-
-export function handleMemoryCommand(
-  rawInput: string,
-  selectedLang: VoiceLanguage,
-  state: ShopState
-): MemoryExecutionResult {
-  const intent = classifyVoiceIntent(rawInput, state);
-  const lang = detectUtteranceLanguage(rawInput, selectedLang);
-  const memories = Array.isArray(state.memories) ? state.memories : [];
-
-  if (intent === 'SAVE_MEMORY') {
-    const payload = extractMemoryPayload(rawInput);
-    const res = saveShopMemory(state, {
-      content: payload.content,
-      normalizedKeywords: payload.keywords,
-      category: payload.category,
-      language: lang,
-    });
-
-    if (!res.ok) {
-      const errMsg = pickLang(lang, {
-        en: 'Could not save that information. Please repeat it clearly.',
-        hi: 'यह जानकारी सेव नहीं हो पाई। कृपया दोबारा बोलें।',
-        te: 'ఆ సమాచారం సేవ్ చేయడం కుదరలేదు. దయచేసి మళ్లీ చెప్పండి.',
-      });
-      return {
-        handled: true,
-        intent,
-        replyText: errMsg,
-        spokenText: errMsg,
-        statusTag: 'Memory Error',
-        language: lang,
-      };
-    }
-
-    const display = toSecondPersonDisplay(payload.content, lang);
-    const msg = pickLang(lang, {
-      en: `I have saved that ${lowercaseLeadForClause(display)}`,
-      hi: `मैंने सेव कर लिया है कि ${display}`,
-      te: `నేను సేవ్ చేశాను: ${display}`,
-    });
-
-    return {
-      handled: true,
-      intent,
-      replyText: msg,
-      spokenText: msg,
-      nextState: res.state,
-      statusTag: 'Memory Saved',
-      language: lang,
-    };
-  }
-
-  if (intent === 'UPDATE_MEMORY') {
-    const payload = extractMemoryPayload(rawInput);
-    const matches = searchMemories(payload.content, memories);
-    const target = matches[0]?.memory || memories.find((m) => m.category === payload.category);
-    const display = toSecondPersonDisplay(payload.content, lang);
-
-    if (!target) {
-      const res = saveShopMemory(state, {
-        content: payload.content,
-        normalizedKeywords: payload.keywords,
-        category: payload.category,
-        language: lang,
-      });
-      const msg = pickLang(lang, {
-        en: `No prior matching memory existed, so I saved that ${lowercaseLeadForClause(display)}`,
-        hi: `पहले से ऐसी कोई मेमोरी नहीं थी, इसलिए मैंने सेव कर लिया है कि ${display}`,
-        te: `ముందుగా ఇలాంటి మెమరీ లేదు, అందుకే సేవ్ చేశాను: ${display}`,
-      });
-      return {
-        handled: true,
-        intent,
-        replyText: msg,
-        spokenText: msg,
-        nextState: res.ok ? res.state : undefined,
-        statusTag: 'Memory Updated',
-        language: lang,
-      };
-    }
-
-    const res = updateShopMemory(state, {
-      id: target.id,
-      content: payload.content,
-      normalizedKeywords: payload.keywords,
-      category: payload.category,
-      language: lang,
-    });
-
-    const msg = pickLang(lang, {
-      en: `I have updated your saved memory: ${display}`,
-      hi: `मैंने आपकी मेमोरी अपडेट कर दी है: ${display}`,
-      te: `మీ సేవ్ చేసిన మెమరీ అప్‌డేట్ చేశాను: ${display}`,
-    });
-    return {
-      handled: true,
-      intent,
-      replyText: msg,
-      spokenText: msg,
-      nextState: res.ok ? res.state : undefined,
-      statusTag: 'Memory Updated',
-      language: lang,
-    };
-  }
-
-  if (intent === 'DELETE_MEMORY') {
-    if (memories.length === 0) {
-      const msg = pickLang(lang, {
-        en: 'That information has not been saved yet, so there is nothing to delete.',
-        hi: 'अभी कोई मेमोरी सेव नहीं की गई है, इसलिए डिलीट करने के लिए कुछ नहीं है।',
-        te: 'ప్రస్తుతం ఏ మెమరీ సేవ్ చేయబడలేదు, కాబట్టి డిలీట్ చేయడానికి ఏమీ లేదు.',
-      });
-      return {
-        handled: true,
-        intent,
-        replyText: msg,
-        spokenText: msg,
-        statusTag: 'Memory Store',
-        language: lang,
-      };
-    }
-
-    if (isClearAllMemories(rawInput)) {
-      const count = memories.length;
-      const res = clearAllShopMemories(state);
-      const msg = pickLang(lang, {
-        en: `I have deleted all ${count} saved memories.`,
-        hi: `मैंने सभी ${count} सेव की गई मेमोरी डिलीट कर दी हैं।`,
-        te: `సేవ్ చేసిన ${count} మెమరీలను డిలీట్ చేశాను.`,
-      });
-      return {
-        handled: true,
-        intent,
-        replyText: msg,
-        spokenText: msg,
-        nextState: res.ok ? res.state : undefined,
-        statusTag: 'Memory Deleted',
-        language: lang,
-      };
-    }
-
-    const matches = searchMemories(rawInput, memories);
-    const target = matches[0]?.memory;
-    if (!target) {
-      const msg = pickLang(lang, {
-        en: 'I could not find a matching saved memory to delete. Please name the memory clearly or remove it from Saved Shop Memories below.',
-        hi: 'डिलीट करने के लिए मिलती-जुलती कोई सेव मेमोरी नहीं मिली। कृपया साफ-साफ बताएं कि क्या हटाना है।',
-        te: 'డిలీట్ చేయడానికి సరిపోయే సేవ్ మెమరీ దొరకలేదు. దయచేసి ఏ మెమరీ తీసేయాలో స్పష్టంగా చెప్పండి.',
-      });
-      return {
-        handled: true,
-        intent,
-        replyText: msg,
-        spokenText: msg,
-        statusTag: 'No Memory Found',
-        language: lang,
-      };
-    }
-
-    const res = deleteShopMemory(state, target.id);
-    const display = toSecondPersonDisplay(target.content, lang);
-    const msg = pickLang(lang, {
-      en: `I have deleted the saved memory: ${display}`,
-      hi: `मैंने यह सेव मेमोरी हटा दी है: ${display}`,
-      te: `ఈ సేవ్ చేసిన మెమరీని డిలీట్ చేశాను: ${display}`,
-    });
-    return {
-      handled: true,
-      intent,
-      replyText: msg,
-      spokenText: msg,
-      nextState: res.ok ? res.state : undefined,
-      statusTag: 'Memory Deleted',
-      language: lang,
-    };
-  }
-
-  if (intent === 'RETRIEVE_MEMORY') {
-    if (isMemoryListQuestion(rawInput)) {
-      if (memories.length === 0) {
-        const msg = pickLang(lang, {
-          en: 'No shop information or reminders have been saved yet.',
-          hi: 'अभी तक कोई दुकान की जानकारी या रिमाइंडर सेव नहीं किया गया है।',
-          te: 'ఇప్పటివరకు ఎలాంటి షాప్ సమాచారం లేదా రిమైండర్లు సేవ్ చేయబడలేదు.',
-        });
-        return {
-          handled: true,
-          intent,
-          replyText: msg,
-          spokenText: msg,
-          statusTag: 'No Memory Found',
-          language: lang,
-        };
-      }
-
-      const items = memories
-        .slice(0, 5)
-        .map((m) => toSecondPersonDisplay(m.content, lang))
-        .join(' ');
-      const msg = pickLang(lang, {
-        en: `Here is what you saved (${memories.length}): ${items}`,
-        hi: `आपने यह जानकारी सेव की है (${memories.length}): ${items}`,
-        te: `మీరు సేవ్ చేసిన సమాచారం (${memories.length}): ${items}`,
-      });
-      return {
-        handled: true,
-        intent,
-        replyText: msg,
-        spokenText: msg,
-        statusTag: 'Memory Retrieved',
-        language: lang,
-      };
-    }
-
-    const matches = searchMemories(rawInput, memories);
-    if (matches.length === 0) {
-      const msg = pickLang(lang, {
-        en: 'That information has not been saved yet. You can say "Remember that..." to save it.',
-        hi: 'यह जानकारी अभी सेव नहीं की गई है। इसे सेव करने के लिए "याद रखना..." बोलें।',
-        te: 'ఈ సమాచారం ఇంకా సేవ్ చేయబడలేదు. దీనిని సేవ్ చేయడానికి "గుర్తుంచుకో..." అని చెప్పండి.',
-      });
-      return {
-        handled: true,
-        intent,
-        replyText: msg,
-        spokenText: msg,
-        statusTag: 'No Memory Found',
-        language: lang,
-      };
-    }
-
-    const best = matches[0].memory;
-    const msg = toSecondPersonDisplay(best.content, lang);
-    return {
-      handled: true,
-      intent,
-      replyText: msg,
-      spokenText: msg,
-      statusTag: 'Memory Retrieved',
-      language: lang,
-    };
-  }
-
-  return {
-    handled: false,
-    intent,
-    replyText: '',
-    spokenText: '',
-    statusTag: '',
-    language: lang,
-  };
-}
+    /\b(what did i ask you to remember|what did i tell you to remember|what do you remember|show my memories|list memories|my memories|my reminders
