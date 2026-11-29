@@ -10,7 +10,15 @@ export type NavSection =
   | 'reports'
   | 'ask';
 
-export type VoiceLanguage = 'en-IN' | 'hi-IN' | 'te-IN';
+export type VoiceLanguage =
+  | 'en-IN'
+  | 'hi-IN'
+  | 'te-IN'
+  | 'ta-IN'
+  | 'kn-IN'
+  | 'ml-IN'
+  | 'mr-IN'
+  | 'bn-IN';
 
 export type PaymentMethod = 'cash' | 'upi' | 'credit' | 'split';
 
