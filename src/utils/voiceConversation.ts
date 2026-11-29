@@ -665,7 +665,6 @@ function buildConfirmationPrompt(draft: ParsedTransactionDraft, lang: VoiceLangu
       te: `${itemDesc} motham ${total} rupayalu ayindi. Sale save cheyyana?`,
     });
   }
-
   if (draft.intent === 'repayment') {
     const amt = formatRupeePlain(draft.totalAmount || 0);
     return pickLang(lang, {
@@ -704,7 +703,7 @@ function buildConfirmationPrompt(draft: ParsedTransactionDraft, lang: VoiceLangu
   }
 
   if (draft.intent === 'stock_adjust') {
-    const item = draft.items[0];
+     const item = draft.items[0];
     const isDeduct = draft.stockDeltaDirection === 'deduct';
     return pickLang(lang, {
       en: `${isDeduct ? 'Deduct' : 'Add'} ${item?.quantity} ${item?.unit} ${item?.productName} ${isDeduct ? 'from' : 'to'} inventory. Confirm?`,
@@ -761,7 +760,6 @@ function buildClarificationPrompt(draft: ParsedTransactionDraft, lang: VoiceLang
       te: 'Entha quantity? Enni kg leda packets cheppandi.',
     });
   }
-
   return pickLang(lang, {
     en: 'I could not tell if this is a sale, udhaar, stock update, or expense. Please say it again with the item or amount.',
     hi: 'Mujhe clear samajh nahi aaya. Kya yeh sale, udhaar, stock ya kharcha hai? Item aur amount ke saath bolein.',
@@ -940,7 +938,6 @@ export function executeDraftAction(
       }),
     };
   }
-
   if (draft.intent === 'purchase') {
     const item = draft.items[0];
     if (!item || !item.productId || !item.quantity) {
@@ -1076,6 +1073,26 @@ export function processConversationalInput(
     };
   }
 
+  // MEMORY COMMANDS MUST TAKE PRIORITY over any pending transaction draft.
+  // Otherwise a shop-memory sentence spoken while a sale is awaiting confirmation
+  // is incorrectly treated as a reply to the Sale & Bill form.
+  const effectiveLang = detectUtteranceLanguage(input, lang);
+  const memoryResult = handleMemoryCommand(input, effectiveLang, state);
+  if (memoryResult.handled) {
+    return {
+      replyText: memoryResult.replyText,
+      spokenText: memoryResult.spokenText,
+      // A memory command is a separate action; do not leave an old transaction
+      // draft active and accidentally attach the next utterance to it.
+      nextContext: { ...context, pendingDraft: null },
+      nextState: memoryResult.nextState,
+      awaitingConfirmation: false,
+      awaitingClarification: false,
+      statusTag: memoryResult.statusTag,
+      responseLanguage: memoryResult.language,
+    };
+  }
+  
   // 1. Handle active pending draft (AWAITING_CONFIRMATION or Clarification)
   if (context.pendingDraft) {
     // Check explicit negative / cancellation FIRST
@@ -1271,23 +1288,7 @@ export function processConversationalInput(
     };
   }
 
-  // 3. Check Voice Memory Store intents (SAVE_MEMORY, RETRIEVE_MEMORY, UPDATE_MEMORY, DELETE_MEMORY)
-  const effectiveLang = detectUtteranceLanguage(input, lang);
-  const memoryResult = handleMemoryCommand(input, effectiveLang, state);
-  if (memoryResult.handled) {
-    return {
-      replyText: memoryResult.replyText,
-      spokenText: memoryResult.spokenText,
-      nextContext: { ...context, pendingDraft: null },
-      nextState: memoryResult.nextState,
-      awaitingConfirmation: false,
-      awaitingClarification: false,
-      statusTag: memoryResult.statusTag,
-      responseLanguage: memoryResult.language,
-    };
-  }
-
-  // 4. Check if it's a read-only Shop Query
+  // 3. Check if it's a read-only Shop Query
   const queryHit = detectQueryReply(input, effectiveLang, state, context);
   if (queryHit) {
     return {
