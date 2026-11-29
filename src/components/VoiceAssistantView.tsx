@@ -49,9 +49,7 @@ interface SpeechRecognitionEventLike {
       [index: number]: { transcript: string };
     };
   };
-}
-
-interface SpeechRecognitionLike {
+}interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
@@ -134,13 +132,17 @@ const CONVERSATION_EXAMPLES: { lang: VoiceLanguage; label: string; text: string 
 ];
 
 function getGreeting(lang: VoiceLanguage): string {
-  if (lang === 'hi-IN') {
-    return 'Namaste! Main DukaanSaathi AI hoon. Aap sale, udhaar, stock ya aaj ki report pooch sakte hain.';
-  }
-  if (lang === 'te-IN') {
-    return 'Namaskaram! Nenu DukaanSaathi AI. Sale, appu, stock leda ee roju report gurinchi cheppandi.';
-  }
-  return 'Namaste! I am DukaanSaathi AI. Speak or type any sale, udhaar payment, stock update, or shop question.';
+  const greetings: Partial<Record<VoiceLanguage, string>> = {
+    'en-IN': 'Namaste! I am DukaanSaathi AI. Speak or type any sale, udhaar payment, stock update, or shop question.',
+    'hi-IN': 'Namaste! Main DukaanSaathi AI hoon. Aap sale, udhaar, stock ya aaj ki report pooch sakte hain.',
+    'te-IN': 'Namaskaram! Nenu DukaanSaathi AI. Sale, appu, stock leda ee roju report gurinchi cheppandi.',
+    'ta-IN': 'Vanakkam! Naan DukaanSaathi AI. Sale, kadan, stock allathu kadai kelvigalai kelungal.',
+    'kn-IN': 'Namaskara! Naanu DukaanSaathi AI. Sale, saala, stock athava angadi prashnegalannu keli.',
+    'ml-IN': 'Namaskaram! Njan DukaanSaathi AI. Sale, kadam, stock allenkil kada chodyangal chodikkam.',
+    'mr-IN': 'Namaskar! Mi DukaanSaathi AI aahe. Vikri, udhaar, stock kiwa dukaanabaddal prashna vichara.',
+    'bn-IN': 'Nomoshkar! Ami DukaanSaathi AI. Bikri, baki, stock ba dokaner proshno korun.',
+  };
+  return greetings[lang] || greetings['en-IN']!;
 }
 
 /**
@@ -220,7 +222,6 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
   const lastSpokenTextRef = useRef('');
   const lastSpokenEndedAtRef = useRef(0);
   const lastProcessedUtteranceRef = useRef<{ text: string; time: number }>({ text: '', time: 0 });
-
   stateRef.current = state;
   contextRef.current = context;
   languageRef.current = language;
@@ -363,7 +364,6 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
     },
     [abortRecognition, scheduleSingleResumeIfContinuous, setMachine]
   );
-
   const handleUserUtterance = useCallback(
     (rawText: string, langOverride?: VoiceLanguage) => {
       const text = rawText.trim();
@@ -531,7 +531,6 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
             interim += piece + ' ';
           }
         }
-
         const combined = (finalStr || interim).trim();
         latestTranscriptForRun = combined;
         setLiveTranscript(combined);
@@ -675,7 +674,6 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
       }
     }
   };
-
   const handleClearConversation = () => {
     sessionActiveRef.current = false;
     setSessionActive(false);
@@ -847,13 +845,17 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
 
   const handleCancelPendingDraft = () => {
     if (machineStateRef.current === 'SAVING') return;
-
-    const cancelText =
-      language === 'hi-IN'
-        ? 'Theek hai, cancel kar diya. Kuch save nahi hua.'
-        : language === 'te-IN'
-          ? 'Sare, cancel chesanu. Emi save avvaledu.'
-          : 'Okay, cancelled. Nothing was saved.';
+    const cancelMessages: Partial<Record<VoiceLanguage, string>> = {
+      'en-IN': 'Okay, cancelled. Nothing was saved.',
+      'hi-IN': 'Theek hai, cancel kar diya. Kuch save nahi hua.',
+      'te-IN': 'Sare, cancel chesanu. Emi save avvaledu.',
+      'ta-IN': 'Sari, cancel seithuvitten. Edhuvum save aagavillai.',
+      'kn-IN': 'Sari, cancel maadide. Yenu save aagilla.',
+      'ml-IN': 'Sheri, cancel cheythu. Onnum save cheythittilla.',
+      'mr-IN': 'Thik aahe, radd kele. Kahihi save kele nahi.',
+      'bn-IN': 'Thik ache, batil korechi. Kichu save hoyni.',
+    };
+    const cancelText = cancelMessages[language] || cancelMessages['en-IN']!;
 
     const nextCtx: ConversationContext = { ...contextRef.current, pendingDraft: null };
     contextRef.current = nextCtx;
@@ -884,18 +886,23 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
               Conversational Voice-to-Voice Assistant
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Speak naturally in Telugu, Hindi, or English. Responses are spoken aloud from your real
-              shop data.
+              Speak in any of the 8 supported languages. Responses are spoken aloud from your real
+              shop data, when a suitable device voice is available.
             </p>
           </div>
 
           {/* Language Selector */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl self-start">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl self-start max-w-full">
             {(
               [
                 { code: 'en-IN', label: 'English' },
-                { code: 'hi-IN', label: 'हिंदी / Hindi' },
-                { code: 'te-IN', label: 'తెలుగు / Telugu' },
+                { code: 'hi-IN', label: 'हिंदी' },
+                { code: 'te-IN', label: 'తెలుగు' },
+                { code: 'ta-IN', label: 'தமிழ்' },
+                { code: 'kn-IN', label: 'ಕನ್ನಡ' },
+                { code: 'ml-IN', label: 'മലയാളം' },
+                { code: 'mr-IN', label: 'मराठी' },
+                { code: 'bn-IN', label: 'বাংলা' },
               ] as { code: VoiceLanguage; label: string }[]
             ).map((opt) => (
               <button
@@ -1059,7 +1066,6 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
               <span>Clear Chat</span>
             </button>
           </div>
-
           {/* Speech Capability & TTS Voice Notice */}
           {(!speechSupported || voiceAvailability.notice || speechError) && (
             <div className="w-full space-y-1.5 text-xs text-center">
@@ -1208,7 +1214,6 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
                               : 'Needs Clarification'}
               </h3>
             </div>
-
             <button
               type="button"
               onClick={() => setIsEditingDraft((v) => !v)}
@@ -1399,7 +1404,6 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
                     </select>
                   </div>
                 )}
-
                 {pendingDraft.intent === 'expense' && (
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1563,3 +1567,4 @@ export const VoiceAssistantView: React.FC<VoiceAssistantViewProps> = ({
     </div>
   );
 };
+
