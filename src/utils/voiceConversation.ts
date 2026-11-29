@@ -1260,10 +1260,15 @@ export function processConversationalInput(
   const input = rawInput.trim();
   if (!input) {
     const msg = pickLang(lang, {
-      en: 'Please say or type a command.',
-      hi: 'Kripya kuch bolein ya type karein.',
-      te: 'Dayachesi emaina cheppandi leda type cheyyandi.',
-    });
+  en: 'Okay, cancelled. Nothing was saved.',
+  hi: 'Theek hai, cancel kar diya. Kuch save nahi hua.',
+  te: 'Sare, cancel chesanu. Emi save avvaledu.',
+  'ta-IN': 'சரி, ரத்து செய்யப்பட்டது. எதுவும் சேமிக்கப்படவில்லை.',
+  'kn-IN': 'ಸರಿ, ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ. ಏನೂ ಉಳಿಸಲಾಗಿಲ್ಲ.',
+  'ml-IN': 'ശരി, റദ്ദാക്കി. ഒന്നും സംരക്ഷിച്ചിട്ടില്ല.',
+  'mr-IN': 'ठीक आहे, रद्द केले. काहीही जतन केलेले नाही.',
+  'bn-IN': 'ঠিক আছে, বাতিল করা হয়েছে। কিছুই সংরক্ষণ করা হয়নি।',
+});
     return {
       replyText: msg,
       spokenText: msg,
@@ -1298,12 +1303,7 @@ export function processConversationalInput(
   if (context.pendingDraft) {
     // Check explicit negative / cancellation FIRST
     if (isNegativeCancellation(input)) {
-      const stopped = /^(stop|stop it|band karo|ruko|apeyyi)$/i.test(input.trim());
-      const msg = pickLang(lang, {
-        en: 'Okay, cancelled. Nothing was saved.',
-        hi: 'Theek hai, cancel kar diya. Kuch save nahi hua.',
-        te: 'Sare, cancel chesanu. Emi save avvaledu.',
-      });
+      const stopped = /^(stop|stop it|stop listening|band karo|ruko|apeyyi|நிறுத்து|நிறுத்துங்கள்|ನಿಲ್ಲಿಸು|ನಿಲ್ಲಿಸಿ|നിർത്തുക|थांबा|বন্ধ করো|বন্ধ করুন)$/i.test(input.trim());
       return {
         replyText: msg,
         spokenText: msg,
