@@ -54,7 +54,6 @@ export interface ConversationTurnResult {
   responseLanguage?: VoiceLanguage;
   error?: string;
 }
-
 export function createInitialConversationContext(): ConversationContext {
   return {
     pendingDraft: null,
@@ -199,7 +198,6 @@ export function isAffirmativeConfirmation(text: string): boolean {
   if (words.length <= 3 && words.every((w) => exactMatches.has(w))) {
     return true;
   }
-
   // Short explicit confirm phrases up to 4 words
   if (
     words.length <= 4 &&
@@ -356,7 +354,6 @@ export function detectQueryReply(
     /\b(one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch|oka|okati|rendu|moodu|naalugu|aidu|kilo|kg|bag|bags|packet|packets|litre|liter)\b/i.test(
       lower
     );
-
   if (!hasTransactionAction && !hasTransactionNumber) {
     const unified = answerShopQuestion(input, state, lang, context.lastCustomerName);
     if (unified.understood) {
@@ -497,7 +494,6 @@ export function detectQueryReply(
       statusTag: 'Total Udhaar',
     };
   }
-
   // 5. Low-stock products query
   if (
     /low stock|low in stock|out of stock|kam stock|takkuva stock|shortage|reorder|कम स्टॉक|తక్కువ స్టాక్/.test(
@@ -715,7 +711,6 @@ export function detectQueryReply(
 
   return null;
 }
-
 function buildConfirmationPrompt(draft: ParsedTransactionDraft, lang: VoiceLanguage): string {
   if (draft.intent === 'sale') {
     const itemDesc = draft.items
@@ -877,7 +872,6 @@ function buildClarificationPrompt(draft: ParsedTransactionDraft, lang: VoiceLang
       'bn-IN': 'মোট টাকার পরিমাণ কত? অনুগ্রহ করে পরিমাণ বলুন।',
     });
   }
-
   if (first.field === 'product') {
     return pickLang(lang, {
       en: 'Which product is this? Please say the product name like rice, sugar, oil, or milk.',
@@ -937,21 +931,17 @@ export function executeDraftAction(
     for (const item of draft.items) {
       const prod = state.products.find((p) => p.id === item.productId);
       if (!prod || !item.quantity || item.quantity <= 0) {
-        return {
-          ok: false,
-            replyText: pickLang(lang, {
-  en: `Done! Sale saved and bill ${res.invoiceNumber} generated for ₹${formatRupeePlain(total)}.`,
-  hi: `Done! Sale save ho gayi. Bill ${res.invoiceNumber} (${formatRupeePlain(total)} rupaye) ban gaya hai.`,
-  te: `Done! Sale save ayindi. Bill ${res.invoiceNumber} (${formatRupeePlain(total)} rupayalu) tayarayindi.`,
-  'ta-IN': `விற்பனை சேமிக்கப்பட்டது! பில் ${res.invoiceNumber} உருவாக்கப்பட்டது. மொத்தம் ₹${formatRupeePlain(total)}.`,
-  'kn-IN': `ಮಾರಾಟವನ್ನು ಉಳಿಸಲಾಗಿದೆ! ಬಿಲ್ ${res.invoiceNumber} ರಚಿಸಲಾಗಿದೆ. ಒಟ್ಟು ₹${formatRupeePlain(total)}.`,
-  'ml-IN': `വിൽപ്പന സേവ് ചെയ്തു! ബിൽ ${res.invoiceNumber} സൃഷ്ടിച്ചു. ആകെ ₹${formatRupeePlain(total)}.`,
-  'mr-IN': `विक्री सेव्ह झाली! बिल ${res.invoiceNumber} तयार झाले. एकूण ₹${formatRupeePlain(total)}.`,
-  'bn-IN': `বিক্রি সংরক্ষিত হয়েছে! বিল ${res.invoiceNumber} তৈরি হয়েছে। মোট ₹${formatRupeePlain(total)}.`,
-             }),
-          
-          error: 'Invalid product or quantity.',
-        };
+        const msg = pickLang(lang, {
+          en: 'Invalid product or quantity.',
+          hi: 'Product ya quantity sahi nahi hai.',
+          te: 'Product leda quantity sarigga ledu.',
+          'ta-IN': 'பொருள் அல்லது அளவு தவறாக உள்ளது.',
+          'kn-IN': 'ಉತ್ಪನ್ನ ಅಥವಾ ಪ್ರಮಾಣ ಸರಿಯಾಗಿಲ್ಲ.',
+          'ml-IN': 'ഉൽപ്പന്നമോ അളവോ ശരിയല്ല.',
+          'mr-IN': 'उत्पादन किंवा प्रमाण योग्य नाही.',
+          'bn-IN': 'পণ্য বা পরিমাণ সঠিক নয়।',
+        });
+        return { ok: false, replyText: msg, error: 'Invalid product or quantity.' };
       }
       const unitPrice = item.unitPrice ?? prod.sellingPrice;
       saleItems.push({
@@ -990,28 +980,35 @@ export function executeDraftAction(
     });
 
     if (!res.ok) {
-      return {
-        ok: false,
-        replyText: res.error || 'Could not save sale.',
-        error: res.error,
-      };
+      const msg = pickLang(lang, {
+        en: 'Could not save sale.',
+        hi: 'Sale save nahi ho saki.',
+        te: 'Sale save cheyalekapoyamu.',
+        'ta-IN': 'விற்பனையை சேமிக்க முடியவில்லை.',
+        'kn-IN': 'ಮಾರಾಟವನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+        'ml-IN': 'വിൽപ്പന സംരക്ഷിക്കാൻ കഴിഞ്ഞില്ല.',
+        'mr-IN': 'विक्री सेव्ह करता आली नाही.',
+        'bn-IN': 'বিক্রয় সংরক্ষণ করা যায়নি।',
+      });
+      return { ok: false, replyText: res.error || msg, error: res.error };
     }
 
     const billId = res.state.sales[0]?.billId;
+    const invoiceNumber = res.state.sales[0]?.invoiceNumber || billId || '';
     return {
       ok: true,
       nextState: res.state,
       savedBillId: billId,
-      replyText: res.error || pickLang(lang, {
-  en: 'Could not save sale.',
-  hi: 'Sale save nahi ho saki.',
-  te: 'Sale save cheyalekapoyamu.',
-  'ta-IN': 'விற்பனையை சேமிக்க முடியவில்லை.',
-  'kn-IN': 'ಮಾರಾಟವನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
-  'ml-IN': 'വിൽപ്പന സംരക്ഷിക്കാൻ കഴിഞ്ഞില്ല.',
-  'mr-IN': 'विक्री सेव्ह करता आली नाही.',
-  'bn-IN': 'বিক্রয় সংরক্ষণ করা যায়নি।',
-}),
+      replyText: pickLang(lang, {
+        en: `Done! Sale saved and bill ${invoiceNumber} generated for ₹${formatRupeePlain(total)}.`,
+        hi: `Done! Sale save ho gayi. Bill ${invoiceNumber} (${formatRupeePlain(total)} rupaye) ban gaya hai.`,
+        te: `Done! Sale save ayindi. Bill ${invoiceNumber} (${formatRupeePlain(total)} rupayalu) tayarayindi.`,
+        'ta-IN': `விற்பனை சேமிக்கப்பட்டது! பில் ${invoiceNumber} உருவாக்கப்பட்டது. மொத்தம் ₹${formatRupeePlain(total)}.`,
+        'kn-IN': `ಮಾರಾಟವನ್ನು ಉಳಿಸಲಾಗಿದೆ! ಬಿಲ್ ${invoiceNumber} ರಚಿಸಲಾಗಿದೆ. ಒಟ್ಟು ₹${formatRupeePlain(total)}.`,
+        'ml-IN': `വിൽപ്പന സേവ് ചെയ്തു! ബിൽ ${invoiceNumber} സൃഷ്ടിച്ചു. ആകെ ₹${formatRupeePlain(total)}.`,
+        'mr-IN': `विक्री सेव्ह झाली! बिल ${invoiceNumber} तयार झाले. एकूण ₹${formatRupeePlain(total)}.`,
+        'bn-IN': `বিক্রি সংরক্ষিত হয়েছে! বিল ${invoiceNumber} তৈরি হয়েছে। মোট ₹${formatRupeePlain(total)}.`,
+      }),
     };
   }
 
@@ -1021,17 +1018,15 @@ export function executeDraftAction(
       submissionToken: draft.draftId,
       customerId: draft.customerId,
       customerName: draft.customerName,
-      items: [
-        {
-          productId: 'general_credit',
-          productName: 'Assorted Kirana Credit',
-          unit: 'entry',
-          quantity: 1,
-          unitPrice: amt,
-          purchaseCostPerUnit: 0,
-          lineTotal: amt,
-        },
-      ],
+      items: [{
+        productId: 'general_credit',
+        productName: 'Assorted Kirana Credit',
+        unit: 'entry',
+        quantity: 1,
+        unitPrice: amt,
+        purchaseCostPerUnit: 0,
+        lineTotal: amt,
+      }],
       totalAmount: amt,
       cashPaid: 0,
       udhaarAmount: amt,
@@ -1042,7 +1037,12 @@ export function executeDraftAction(
       allowNegativeStock: true,
     });
     if (!res.ok) {
-      return { ok: false, replyText: res.error || 'Could not add udhaar.', error: res.error };
+      const msg = pickLang(lang, {
+        en: 'Could not add udhaar.', hi: 'Udhaar add nahi ho saka.', te: 'Udhaar add cheyalekapoyamu.',
+        'ta-IN': 'கடனை சேர்க்க முடியவில்லை.', 'kn-IN': 'ಬಾಕಿಯನ್ನು ಸೇರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+        'ml-IN': 'കടം ചേർക്കാൻ കഴിഞ്ഞില്ല.', 'mr-IN': 'उधारी जोडता आली नाही.', 'bn-IN': 'বাকি যোগ করা যায়নি।',
+      });
+      return { ok: false, replyText: res.error || msg, error: res.error };
     }
     const billId = res.state.sales[0]?.billId;
     return {
@@ -1050,39 +1050,29 @@ export function executeDraftAction(
       nextState: res.state,
       savedBillId: billId,
       replyText: pickLang(lang, {
-  en: `Done! ₹${formatRupeePlain(amt)} udhaar successfully added to ${draft.customerName}'s account.`,
-  hi: `Done! ${draft.customerName} ka ${formatRupeePlain(amt)} rupaye udhaar successfully add ho gaya.`,
-  te: `Done! ${draft.customerName} khata lo ${formatRupeePlain(amt)} rupayalu appu successfully add ayindi.`,
-  'ta-IN': `Done! ${draft.customerName} கணக்கில் ₹${formatRupeePlain(amt)} கடன் சேர்க்கப்பட்டது.`,
-  'kn-IN': `Done! ${draft.customerName} ಅವರ ಖಾತೆಗೆ ₹${formatRupeePlain(amt)} ಸಾಲವನ್ನು ಸೇರಿಸಲಾಗಿದೆ.`,
-  'ml-IN': `Done! ${draft.customerName} ന്റെ അക്കൗണ്ടിൽ ₹${formatRupeePlain(amt)} കടം ചേർത്തു.`,
-  'mr-IN': `Done! ${draft.customerName} यांच्या खात्यात ₹${formatRupeePlain(amt)} उधारी जोडली.`,
-  'bn-IN': `Done! ${draft.customerName} এর খাতায় ₹${formatRupeePlain(amt)} ধার যোগ করা হয়েছে।`,
-     }),
+        en: `Done! ₹${formatRupeePlain(amt)} udhaar successfully added to ${draft.customerName}'s account.`,
+        hi: `Done! ${draft.customerName} ka ${formatRupeePlain(amt)} rupaye udhaar successfully add ho gaya.`,
+        te: `Done! ${draft.customerName} khata lo ${formatRupeePlain(amt)} rupayalu appu successfully add ayindi.`,
+        'ta-IN': `Done! ${draft.customerName} கணக்கில் ₹${formatRupeePlain(amt)} கடன் சேர்க்கப்பட்டது.`,
+        'kn-IN': `Done! ${draft.customerName} ಅವರ ಖಾತೆಗೆ ₹${formatRupeePlain(amt)} ಸಾಲವನ್ನು ಸೇರಿಸಲಾಗಿದೆ.`,
+        'ml-IN': `Done! ${draft.customerName} ന്റെ അക്കൗണ്ടിൽ ₹${formatRupeePlain(amt)} കടം ചേർത്തു.`,
+        'mr-IN': `Done! ${draft.customerName} यांच्या खात्यात ₹${formatRupeePlain(amt)} उधारी जोडली.`,
+        'bn-IN': `Done! ${draft.customerName} এর খাতায় ₹${formatRupeePlain(amt)} ধার যোগ করা হয়েছে।`,
+      }),
     };
   }
 
   if (draft.intent === 'repayment') {
     const cust = state.customers.find(
-      (c) =>
-        c.id === draft.customerId ||
-        c.name.toLowerCase() === draft.customerName.trim().toLowerCase()
+      (c) => c.id === draft.customerId || c.name.toLowerCase() === draft.customerName.trim().toLowerCase()
     );
     if (!cust) {
-      return {
-        ok: false,
-        replyText: pickLang(lang, {
-  en: `Done! ₹${formatRupeePlain(amt)} payment from ${cust.name} recorded. Remaining balance is ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
-  hi: `Done! ${cust.name} ka ${formatRupeePlain(amt)} rupaye payment record ho gaya. Ab ${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} rupaye baaki hai.`,
-  te: `Done! ${cust.name} nundi ${formatRupeePlain(amt)} rupayalu payment record ayindi. Migilina baaki ${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} rupayalu.`,
-  'ta-IN': `Done! ${cust.name} இடமிருந்து ₹${formatRupeePlain(amt)} பணம் பெறப்பட்டது. மீதமுள்ள கடன் ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
-  'kn-IN': `Done! ${cust.name} ಅವರಿಂದ ₹${formatRupeePlain(amt)} ಪಾವತಿ ದಾಖಲಿಸಲಾಗಿದೆ. ಉಳಿದ ಬಾಕಿ ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
-  'ml-IN': `Done! ${cust.name} ൽ നിന്ന് ₹${formatRupeePlain(amt)} പേയ്‌മെന്റ് രേഖപ്പെടുത്തി. ബാക്കി തുക ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
-  'mr-IN': `Done! ${cust.name} यांच्याकडून ₹${formatRupeePlain(amt)} पेमेंट नोंदवले. उर्वरित बाकी ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
-  'bn-IN': `Done! ${cust.name} এর কাছ থেকে ₹${formatRupeePlain(amt)} পেমেন্ট নথিভুক্ত হয়েছে। বাকি ধার ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
-   }),
-        error: 'Customer not found.',
-      };
+      const msg = pickLang(lang, {
+        en: 'Customer not found.', hi: 'Customer nahi mila.', te: 'Customer dorakaledu.',
+        'ta-IN': 'வாடிக்கையாளர் கிடைக்கவில்லை.', 'kn-IN': 'ಗ್ರಾಹಕರು ಕಂಡುಬಂದಿಲ್ಲ.',
+        'ml-IN': 'ഉപഭോക്താവിനെ കണ്ടെത്താനായില്ല.', 'mr-IN': 'ग्राहक सापडला नाही.', 'bn-IN': 'গ্রাহক পাওয়া যায়নি।',
+      });
+      return { ok: false, replyText: msg, error: 'Customer not found.' };
     }
     const amt = roundMoney(draft.totalAmount || 0);
     const res = commitConfirmedRepayment(state, {
@@ -1095,119 +1085,130 @@ export function executeDraftAction(
       originalTranscript: draft.originalTranscript,
     });
     if (!res.ok) {
-      return { ok: false, replyText: res.error || 'Could not record repayment.', error: res.error };
+      const msg = pickLang(lang, {
+        en: 'Could not record repayment.', hi: 'Repayment record nahi ho saka.', te: 'Repayment record cheyalekapoyamu.',
+        'ta-IN': 'திருப்பிச் செலுத்திய தொகையை பதிவு செய்ய முடியவில்லை.', 'kn-IN': 'ಮರುಪಾವತಿಯನ್ನು ದಾಖಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+        'ml-IN': 'തിരിച്ചടവ് രേഖപ്പെടുത്താൻ കഴിഞ്ഞില്ല.', 'mr-IN': 'परतफेड नोंदवता आली नाही.', 'bn-IN': 'পরিশোধ নথিভুক্ত করা যায়নি।',
+      });
+      return { ok: false, replyText: res.error || msg, error: res.error };
     }
     const updatedCust = res.state.customers.find((c) => c.id === cust.id);
     return {
       ok: true,
       nextState: res.state,
-      formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} 
-  replyText: res.error || pickLang(lang, {
-  en: 'Could not record repayment.',
-  hi: 'Repayment record nahi ho saka.',
-  te: 'Repayment record cheyalekapoyamu.',
-  'ta-IN': 'திருப்பிச் செலுத்திய தொகையை பதிவு செய்ய முடியவில்லை.',
-  'kn-IN': 'ಮರುಪಾವತಿಯನ್ನು ದಾಖಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
-  'ml-IN': 'തിരിച്ചടവ് രേഖപ്പെടുത്താൻ കഴിഞ്ഞില്ല.',
-  'mr-IN': 'परतफेड नोंदवता आली नाही.',
-  'bn-IN': 'পরিশোধ নথিভুক্ত করা যায়নি।',
+      replyText: pickLang(lang, {
+        en: `Done! ₹${formatRupeePlain(amt)} payment from ${cust.name} recorded. Remaining balance is ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+        hi: `Done! ${cust.name} ka ${formatRupeePlain(amt)} rupaye payment record ho gaya. Ab ${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} rupaye baaki hai.`,
+        te: `Done! ${cust.name} nundi ${formatRupeePlain(amt)} rupayalu payment record ayindi. Migilina baaki ${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} rupayalu.`,
+        'ta-IN': `Done! ${cust.name} இடமிருந்து ₹${formatRupeePlain(amt)} பணம் பெறப்பட்டது. மீதமுள்ள கடன் ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+        'kn-IN': `Done! ${cust.name} ಅವರಿಂದ ₹${formatRupeePlain(amt)} ಪಾವತಿ ದಾಖಲಿಸಲಾಗಿದೆ. ಉಳಿದ ಬಾಕಿ ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+        'ml-IN': `Done! ${cust.name} ൽ നിന്ന് ₹${formatRupeePlain(amt)} പേയ്‌മെന്റ് രേഖപ്പെടുത്തി. ബാക്കി തുക ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+        'mr-IN': `Done! ${cust.name} यांच्याकडून ₹${formatRupeePlain(amt)} पेमेंट नोंदवले. उर्वरित बाकी ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+        'bn-IN': `Done! ${cust.name} এর কাছ থেকে ₹${formatRupeePlain(amt)} পেমেন্ট নথিভুক্ত হয়েছে। বাকি ধার ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
       }),
     };
   }
   if (draft.intent === 'purchase') {
     const item = draft.items[0];
     if (!item || !item.productId || !item.quantity) {
-      return { ok: false, replyText: 'Product or quantity missing.', error: 'Missing product.' };
+      const msg = pickLang(lang, {
+        en: 'Product or quantity missing.', hi: 'Product ya quantity missing hai.', te: 'Product leda quantity ledu.',
+        'ta-IN': 'பொருள் அல்லது அளவு குறிப்பிடப்படவில்லை.', 'kn-IN': 'ಉತ್ಪನ್ನ ಅಥವಾ ಪ್ರಮಾಣ ನೀಡಿಲ್ಲ.',
+        'ml-IN': 'ഉൽപ്പന്നമോ അളവോ നൽകിയിട്ടില്ല.', 'mr-IN': 'उत्पादन किंवा प्रमाण दिलेले नाही.', 'bn-IN': 'পণ্য বা পরিমাণ দেওয়া হয়নি।',
+      });
+      return { ok: false, replyText: msg, error: 'Missing product.' };
     }
     const amt = roundMoney(draft.totalAmount || 0);
     const res = commitConfirmedPurchase(state, {
-      submissionToken: draft.draftId,
-      supplierName: draft.supplierName || 'Wholesale Supplier',
-      productId: item.productId,
-      quantity: item.quantity,
-      totalCost: amt,
-      notes: 'Recorded via Voice Assistant',
-      source: 'voice',
-      originalTranscript: draft.originalTranscript,
+      submissionToken: draft.draftId, supplierName: draft.supplierName || 'Wholesale Supplier',
+      productId: item.productId, quantity: item.quantity, totalCost: amt,
+      notes: 'Recorded via Voice Assistant', source: 'voice', originalTranscript: draft.originalTranscript,
     });
     if (!res.ok) {
-      return { ok: false, replyText: res.error || 'Could not record purchase.', error: res.error };
+      const msg = pickLang(lang, {
+        en: 'Could not record purchase.', hi: 'Purchase record nahi ho saka.', te: 'Purchase record cheyalekapoyamu.',
+        'ta-IN': 'கொள்முதலை பதிவு செய்ய முடியவில்லை.', 'kn-IN': 'ಖರೀದಿಯನ್ನು ದಾಖಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+        'ml-IN': 'വാങ്ങൽ രേഖപ്പെടുത്താൻ കഴിഞ്ഞില്ല.', 'mr-IN': 'खरेदी नोंदवता आली नाही.', 'bn-IN': 'ক্রয় নথিভুক্ত করা যায়নি।',
+      });
+      return { ok: false, replyText: res.error || msg, error: res.error };
     }
     return {
-      ok: true,
-      nextState: res.state,
+      ok: true, nextState: res.state,
       replyText: pickLang(lang, {
-  en: `Done! Added ${item.quantity} ${item.unit} ${item.productName} to inventory for ₹${formatRupeePlain(amt)}.`,
-  hi: `Done! ${item.quantity} ${item.productName} stock mein add ho gaya hai.`,
-  te: `Done! ${item.quantity} ${item.unit} ${item.productName} stock lo add ayindi.`,
-  'ta-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)}க்கு இருப்பில் சேர்க்கப்பட்டது.`,
-  'kn-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} ಗೆ ಸ್ಟಾಕ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.`,
-  'ml-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} ന് സ്റ്റോക്കിൽ ചേർത്തു.`,
-  'mr-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} साठी स्टॉकमध्ये जोडले.`,
-  'bn-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} দিয়ে স্টকে যোগ করা হয়েছে।`,
-    }),
+        en: `Done! Added ${item.quantity} ${item.unit} ${item.productName} to inventory for ₹${formatRupeePlain(amt)}.`,
+        hi: `Done! ${item.quantity} ${item.productName} stock mein add ho gaya hai.`,
+        te: `Done! ${item.quantity} ${item.unit} ${item.productName} stock lo add ayindi.`,
+        'ta-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)}க்கு இருப்பில் சேர்க்கப்பட்டது.`,
+        'kn-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} ಗೆ ಸ್ಟಾಕ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.`,
+        'ml-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} ന് സ്റ്റോക്കിൽ ചേർത്തു.`,
+        'mr-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} साठी स्टॉकमध्ये जोडले.`,
+        'bn-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} দিয়ে স্টকে যোগ করা হয়েছে।`,
+      }),
     };
   }
 
   if (draft.intent === 'expense') {
     const amt = roundMoney(draft.totalAmount || 0);
     const res = commitConfirmedExpense(state, {
-      submissionToken: draft.draftId,
-      category: draft.expenseCategory,
-      amount: amt,
-      notes: draft.notes || draft.originalTranscript,
-      source: 'voice',
-      originalTranscript: draft.originalTranscript,
+      submissionToken: draft.draftId, category: draft.expenseCategory, amount: amt,
+      notes: draft.notes || draft.originalTranscript, source: 'voice', originalTranscript: draft.originalTranscript,
     });
     if (!res.ok) {
-      return { ok: false, replyText: res.error || 'Could not save expense.', error: res.error };
+      const msg = pickLang(lang, {
+        en: 'Could not save expense.', hi: 'Expense save nahi ho saka.', te: 'Expense save cheyalekapoyamu.',
+        'ta-IN': 'செலவை சேமிக்க முடியவில்லை.', 'kn-IN': 'செலவை ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+        'ml-IN': 'ചെലവ് സംരക്ഷിക്കാൻ കഴിഞ്ഞില്ല.', 'mr-IN': 'खर्च सेव्ह करता आला नाही.', 'bn-IN': 'খরচ সংরক্ষণ করা যায়নি।',
+      });
+      return { ok: false, replyText: res.error || msg, error: res.error };
     }
     return {
-      ok: true,
-      nextState: res.state,
+      ok: true, nextState: res.state,
       replyText: pickLang(lang, {
-  en: `Done! ${draft.expenseCategory} expense of ₹${formatRupeePlain(amt)} saved.`,
-  hi: `Done! ${draft.expenseCategory} ka ${formatRupeePlain(amt)} rupaye kharcha save ho gaya.`,
-  te: `Done! ${draft.expenseCategory} kharchu ${formatRupeePlain(amt)} rupayalu save ayindi.`,
-  'ta-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} செலவு சேமிக்கப்பட்டது.`,
-  'kn-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} ಖರ್ಚು ಉಳಿಸಲಾಗಿದೆ.`,
-  'ml-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} ചെലവ് സേവ് ചെയ്തു.`,
-  'mr-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} खर्च सेव्ह झाला.`,
-  'bn-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} খরচ সংরক্ষণ করা হয়েছে।`,
-}),
+        en: `Done! ${draft.expenseCategory} expense of ₹${formatRupeePlain(amt)} saved.`,
+        hi: `Done! ${draft.expenseCategory} ka ${formatRupeePlain(amt)} rupaye kharcha save ho gaya.`,
+        te: `Done! ${draft.expenseCategory} kharchu ${formatRupeePlain(amt)} rupayalu save ayindi.`,
+        'ta-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} செலவு சேமிக்கப்பட்டது.`,
+        'kn-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} ಖರ್ಚು ಉಳಿಸಲಾಗಿದೆ.`,
+        'ml-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} ചെലവ് സേവ് ചെയ്തു.`,
+        'mr-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} खर्च सेव्ह झाला.`,
+        'bn-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} খরচ সংরক্ষণ করা হয়েছে।`,
+      }),
     };
   }
 
   if (draft.intent === 'stock_adjust') {
     const item = draft.items[0];
     if (!item || !item.productId || !item.quantity) {
-      return { ok: false, replyText: 'Product or quantity missing.', error: 'Missing product.' };
+      const msg = pickLang(lang, {
+        en: 'Product or quantity missing.', hi: 'Product ya quantity missing hai.', te: 'Product leda quantity ledu.',
+        'ta-IN': 'பொருள் அல்லது அளவு குறிப்பிடப்படவில்லை.', 'kn-IN': 'ಉತ್ಪನ್ನ ಅಥವಾ ಪ್ರಮಾಣ ನೀಡಿಲ್ಲ.',
+        'ml-IN': 'ഉൽപ്പന്നമോ അളവോ നൽകിയിട്ടില്ല.', 'mr-IN': 'उत्पादन किंवा प्रमाण दिलेले नाही.', 'bn-IN': 'পণ্য বা পরিমাণ দেওয়া হয়নি।',
+      });
+      return { ok: false, replyText: msg, error: 'Missing product.' };
     }
     const delta = draft.stockDeltaDirection === 'deduct' ? -item.quantity : item.quantity;
-    const res = adjustProductStock(
-      state,
-      item.productId,
-      delta,
-      `Voice update: ${draft.originalTranscript}`,
-      allowNegativeStock
-    );
+    const res = adjustProductStock(state, item.productId, delta, `Voice update: ${draft.originalTranscript}`, allowNegativeStock);
     if (!res.ok) {
-      return { ok: false, replyText: res.error || 'Could not update stock.', error: res.error };
+      const msg = pickLang(lang, {
+        en: 'Could not update stock.', hi: 'Stock update nahi ho saka.', te: 'Stock update cheyalekapoyamu.',
+        'ta-IN': 'இருப்பை புதுப்பிக்க முடியவில்லை.', 'kn-IN': 'ಸ್ಟಾಕ್ ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+        'ml-IN': 'സ്റ്റോക്ക് പുതുക്കാൻ കഴിഞ്ഞില്ല.', 'mr-IN': 'स्टॉक अपडेट करता आला नाही.', 'bn-IN': 'স্টক আপডেট করা যায়নি।',
+      });
+      return { ok: false, replyText: res.error || msg, error: res.error };
     }
     const updatedProd = res.state.products.find((p) => p.id === item.productId);
     return {
-      ok: true,
-      nextState: res.state,
+      ok: true, nextState: res.state,
       replyText: pickLang(lang, {
-  en: `Done! ${item.productName} stock updated to ${updatedProd?.stock} ${item.unit}.`,
-  hi: `Done! ${item.productName} ka stock update hokar ${updatedProd?.stock} ${item.unit} ho gaya hai.`,
-  te: `Done! ${item.productName} stock ${updatedProd?.stock} ${item.unit} ki update ayindi.`,
-  'ta-IN': `Done! ${item.productName} இருப்பு ${updatedProd?.stock} ${item.unit} ஆக புதுப்பிக்கப்பட்டது.`,
-  'kn-IN': `Done! ${item.productName} ಸ್ಟಾಕ್ ${updatedProd?.stock} ${item.unit} ಗೆ ನವೀಕರಿಸಲಾಗಿದೆ.`,
-  'ml-IN': `Done! ${item.productName} സ്റ്റോക്ക് ${updatedProd?.stock} ${item.unit} ആയി പുതുക്കി.`,
-  'mr-IN': `Done! ${item.productName} चा स्टॉक ${updatedProd?.stock} ${item.unit} झाला.`,
-  'bn-IN': `Done! ${item.productName} এর স্টক ${updatedProd?.stock} ${item.unit} এ আপডেট হয়েছে।`,
-}),
+        en: `Done! ${item.productName} stock updated to ${updatedProd?.stock} ${item.unit}.`,
+        hi: `Done! ${item.productName} ka stock update hokar ${updatedProd?.stock} ${item.unit} ho gaya hai.`,
+        te: `Done! ${item.productName} stock ${updatedProd?.stock} ${item.unit} ki update ayindi.`,
+        'ta-IN': `Done! ${item.productName} இருப்பு ${updatedProd?.stock} ${item.unit} ஆக புதுப்பிக்கப்பட்டது.`,
+        'kn-IN': `Done! ${item.productName} ಸ್ಟಾಕ್ ${updatedProd?.stock} ${item.unit} ಗೆ ನವೀಕರಿಸಲಾಗಿದೆ.`,
+        'ml-IN': `Done! ${item.productName} സ്റ്റോക്ക് ${updatedProd?.stock} ${item.unit} ആയി പുതുക്കി.`,
+        'mr-IN': `Done! ${item.productName} चा स्टॉक ${updatedProd?.stock} ${item.unit} झाला.`,
+        'bn-IN': `Done! ${item.productName} এর স্টক ${updatedProd?.stock} ${item.unit} এ আপডেট হয়েছে।`,
+      }),
     };
   }
 
@@ -1216,34 +1217,38 @@ export function executeDraftAction(
     const name = draft.newProductName?.trim() || '';
     const unit = draft.newProductUnit || 'kg';
     const res = upsertProduct(state, {
-      name,
-      aliases: [name.toLowerCase()],
-      unit,
-      stock: 0,
-      purchasePrice: roundMoney(price * 0.85),
-      sellingPrice: price,
-      lowStockThreshold: 5,
+      name, aliases: [name.toLowerCase()], unit, stock: 0,
+      purchasePrice: roundMoney(price * 0.85), sellingPrice: price, lowStockThreshold: 5,
     });
     if (!res.ok) {
-      return { ok: false, replyText: res.error || 'Could not add product.', error: res.error };
+      const msg = pickLang(lang, {
+        en: 'Could not add product.', hi: 'Product add nahi ho saka.', te: 'Product add cheyalekapoyamu.',
+        'ta-IN': 'புதிய பொருளை சேர்க்க முடியவில்லை.', 'kn-IN': 'ಹೊಸ ಉತ್ಪನ್ನವನ್ನು ಸೇರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+        'ml-IN': 'പുതിയ ഉൽപ്പന്നം ചേർക്കാൻ കഴിഞ്ഞില്ല.', 'mr-IN': 'नवीन उत्पादन जोडता आले नाही.', 'bn-IN': 'নতুন পণ্য যোগ করা যায়নি।',
+      });
+      return { ok: false, replyText: res.error || msg, error: res.error };
     }
     return {
-      ok: true,
-      nextState: res.state,
+      ok: true, nextState: res.state,
       replyText: pickLang(lang, {
-  en: `Done! Added ${name} to your shop inventory at ₹${formatRupeePlain(price)} per ${unit}.`,
-  hi: `Done! Naya product ${name} ${formatRupeePlain(price)} rupaye per ${unit} add ho gaya.`,
-  te: `Done! Kotta product ${name} ${formatRupeePlain(price)} rupayalatho inventory lo add ayindi.`,
-  'ta-IN': `Done! ${name} புதிய பொருளாக ${unit}க்கு ₹${formatRupeePlain(price)} விலையில் சேர்க்கப்பட்டது.`,
-  'kn-IN': `Done! ${name} ಹೊಸ ಉತ್ಪನ್ನವಾಗಿ ${unit} ಗೆ ₹${formatRupeePlain(price)} ಬೆಲೆಯಲ್ಲಿ ಸೇರಿಸಲಾಗಿದೆ.`,
-  'ml-IN': `Done! ${name} പുതിയ ഉൽപ്പന്നമായി ${unit} ന് ₹${formatRupeePlain(price)} വിലയിൽ ചേർത്തു.`,
-  'mr-IN': `Done! ${name} नवीन उत्पादन म्हणून ${unit} ला ₹${formatRupeePlain(price)} दराने जोडले.`,
-  'bn-IN': `Done! ${name} নতুন পণ্য হিসেবে ${unit} প্রতি ₹${formatRupeePlain(price)} দামে যোগ করা হয়েছে।`,
-}),
+        en: `Done! Added ${name} to your shop inventory at ₹${formatRupeePlain(price)} per ${unit}.`,
+        hi: `Done! Naya product ${name} ${formatRupeePlain(price)} rupaye per ${unit} add ho gaya.`,
+        te: `Done! Kotta product ${name} ${formatRupeePlain(price)} rupayalatho inventory lo add ayindi.`,
+        'ta-IN': `Done! ${name} புதிய பொருளாக ${unit}க்கு ₹${formatRupeePlain(price)} விலையில் சேர்க்கப்பட்டது.`,
+        'kn-IN': `Done! ${name} ಹೊಸ ಉತ್ಪನ್ನವಾಗಿ ${unit} ಗೆ ₹${formatRupeePlain(price)} ಬೆಲೆಯಲ್ಲಿ ಸೇರಿಸಲಾಗಿದೆ.`,
+        'ml-IN': `Done! ${name} പുതിയ ഉൽപ്പന്നമായി ${unit} ന് ₹${formatRupeePlain(price)} വിലയിൽ ചേർത്തു.`,
+        'mr-IN': `Done! ${name} नवीन उत्पादन म्हणून ${unit} ला ₹${formatRupeePlain(price)} दराने जोडले.`,
+        'bn-IN': `Done! ${name} নতুন পণ্য হিসেবে ${unit} প্রতি ₹${formatRupeePlain(price)} দামে যোগ করা হয়েছে।`,
+      }),
     };
   }
 
-  return { ok: false, replyText: 'Unsupported action.', error: 'Unsupported action.' };
+  const unsupported = pickLang(lang, {
+    en: 'Unsupported action.', hi: 'Yeh action support nahi hota.', te: 'Ee action support cheyyadu.',
+    'ta-IN': 'இந்த செயல் ஆதரிக்கப்படவில்லை.', 'kn-IN': 'ಈ ಕ್ರಿಯೆಗೆ ಬೆಂಬಲವಿಲ್ಲ.',
+    'ml-IN': 'ഈ പ്രവർത്തനം പിന്തുണയ്ക്കുന്നില്ല.', 'mr-IN': 'ही कृती समर्थित नाही.', 'bn-IN': 'এই কাজটি সমর্থিত নয়।',
+  });
+  return { ok: false, replyText: unsupported, error: 'Unsupported action.' };
 }
 
 export function processConversationalInput(
@@ -1389,7 +1394,6 @@ export function processConversationalInput(
         statusTag: 'Awaiting Confirmation',
       };
     }
-
     // State: Clarification follow-up (missing customer/amount/product)
     if (context.pendingDraft.clarifications.length > 0) {
       const mergedTranscript = `${context.pendingDraft.originalTranscript} ${input}`.trim();
