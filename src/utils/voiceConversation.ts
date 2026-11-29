@@ -730,6 +730,11 @@ function buildConfirmationPrompt(draft: ParsedTransactionDraft, lang: VoiceLangu
         en: `Sale for ${draft.customerName}: ${itemDesc}, total ₹${total} with ₹${cash} cash and ₹${udhaar} udhaar. Should I save this sale?`,
         hi: `${draft.customerName} ko ${itemDesc} becha, total ${total} rupaye hai, ${cash} rupaye cash aur ${udhaar} rupaye udhaar. Kya main sale save karun?`,
         te: `${draft.customerName} ki ${itemDesc}, motham ${total} rupayalu, ${cash} cash mariyu ${udhaar} appu. Nenu sale save cheyyana?`,
+        'ta-IN': `${draft.customerName}க்கு ${itemDesc} விற்றேன். மொத்தம் ₹${total}, ரொக்கம் ₹${cash}, கடன் ₹${udhaar}. இந்த விற்பனையை சேமிக்கலாமா?`,
+        'kn-IN': `${draft.customerName} ಅವರಿಗೆ ${itemDesc} ಮಾರಾಟ ಮಾಡಲಾಗಿದೆ. ಒಟ್ಟು ₹${total}, ನಗದು ₹${cash}, ಬಾಕಿ ₹${udhaar}. ಈ ಮಾರಾಟವನ್ನು ಉಳಿಸಬೇಕೇ?`,
+        'ml-IN': `${draft.customerName} ന് ${itemDesc} വിറ്റു. ആകെ ₹${total}, പണം ₹${cash}, കടം ₹${udhaar}. ഈ വിൽപ്പന രേഖപ്പെടുത്തട്ടേ?`,
+        'mr-IN': `${draft.customerName} यांना ${itemDesc} विकले. एकूण ₹${total}, रोख ₹${cash}, उधार ₹${udhaar}. ही विक्री सेव्ह करू का?`,
+        'bn-IN': `${draft.customerName} এর কাছে ${itemDesc} বিক্রি হয়েছে। মোট ₹${total}, নগদ ₹${cash}, বাকি ₹${udhaar}। এই বিক্রিটি সংরক্ষণ করব?`,
       });
     }
 
@@ -737,14 +742,25 @@ function buildConfirmationPrompt(draft: ParsedTransactionDraft, lang: VoiceLangu
       en: `Total for ${itemDesc} is ₹${total}. Should I save this sale?`,
       hi: `${itemDesc} ka total ${total} rupaye hai. Kya main sale save karun?`,
       te: `${itemDesc} motham ${total} rupayalu ayindi. Sale save cheyyana?`,
+      'ta-IN': `${itemDesc} மொத்தம் ₹${total}. இந்த விற்பனையை சேமிக்கலாமா?`,
+      'kn-IN': `${itemDesc} ಒಟ್ಟು ₹${total}. ಈ ಮಾರಾಟವನ್ನು ಉಳಿಸಬೇಕೇ?`,
+      'ml-IN': `${itemDesc} ആകെ ₹${total}. ഈ വിൽപ്പന രേഖപ്പെടുത്തട്ടേ?`,
+      'mr-IN': `${itemDesc} ची एकूण किंमत ₹${total}. ही विक्री सेव्ह करू का?`,
+      'bn-IN': `${itemDesc} এর মোট ₹${total}। এই বিক্রিটি সংরক্ষণ করব?`,
     });
   }
+
   if (draft.intent === 'repayment') {
     const amt = formatRupeePlain(draft.totalAmount || 0);
     return pickLang(lang, {
       en: `Record ₹${amt} udhaar repayment from ${draft.customerName}. Should I confirm?`,
       hi: `${draft.customerName} ka ${amt} rupaye repayment record karne hain. Confirm karein?`,
       te: `${draft.customerName} daggara nundi ${amt} rupayalu appu vasulu record cheyyala? Confirm cheyyandi.`,
+      'ta-IN': `${draft.customerName} இடமிருந்து ₹${amt} கடன் திரும்பப் பெற்றதை பதிவு செய்யலாமா?`,
+      'kn-IN': `${draft.customerName} ಅವರಿಂದ ₹${amt} ಸಾಲ ಮರುಪಾವತಿಯನ್ನು ದಾಖಲಿಸಬೇಕೇ?`,
+      'ml-IN': `${draft.customerName} ൽ നിന്ന് ₹${amt} കടം തിരിച്ചടച്ചത് രേഖപ്പെടുത്തട്ടേ?`,
+      'mr-IN': `${draft.customerName} यांच्याकडून ₹${amt} उधारीची परतफेड नोंदवू का?`,
+      'bn-IN': `${draft.customerName} এর কাছ থেকে ₹${amt} ধার পরিশোধ নথিভুক্ত করব?`,
     });
   }
 
@@ -754,6 +770,11 @@ function buildConfirmationPrompt(draft: ParsedTransactionDraft, lang: VoiceLangu
       en: `Add ₹${amt} udhaar to ${draft.customerName}'s account. Confirm?`,
       hi: `${draft.customerName} ke account mein ${amt} rupaye udhaar add karne hain. Confirm karein?`,
       te: `${draft.customerName} khata lo ${amt} rupayalu appu add cheyyala? Confirm cheyyandi.`,
+      'ta-IN': `${draft.customerName} கணக்கில் ₹${amt} கடனை சேர்க்கலாமா? உறுதிப்படுத்துங்கள்.`,
+      'kn-IN': `${draft.customerName} ಅವರ ಖಾತೆಗೆ ₹${amt} ಸಾಲವನ್ನು ಸೇರಿಸಬೇಕೇ?`,
+      'ml-IN': `${draft.customerName} ന്റെ അക്കൗണ്ടിൽ ₹${amt} കടം ചേർക്കട്ടേ?`,
+      'mr-IN': `${draft.customerName} यांच्या खात्यात ₹${amt} उधारी जोडू का?`,
+      'bn-IN': `${draft.customerName} এর খাতায় ₹${amt} ধার যোগ করব?`,
     });
   }
 
@@ -764,6 +785,11 @@ function buildConfirmationPrompt(draft: ParsedTransactionDraft, lang: VoiceLangu
       en: `Record stock purchase of ${item?.quantity} ${item?.unit} ${item?.productName} from ${draft.supplierName} for ₹${amt}. Should I save?`,
       hi: `${draft.supplierName} se ${item?.quantity} ${item?.productName} ${amt} rupaye mein kharida hai. Stock mein add karun?`,
       te: `${draft.supplierName} nundi ${item?.quantity} ${item?.productName} ${amt} rupayalaku konnaru. Stock lo add cheyyana?`,
+      'ta-IN': `${draft.supplierName} இடமிருந்து ${item?.quantity} ${item?.unit} ${item?.productName} ₹${amt}க்கு வாங்கியதை இருப்பில் சேர்க்கலாமா?`,
+      'kn-IN': `${draft.supplierName} ಅವರಿಂದ ${item?.quantity} ${item?.unit} ${item?.productName} ₹${amt} ಗೆ ಖರೀದಿಸಿದುದನ್ನು ಸ್ಟಾಕ್‌ಗೆ ಸೇರಿಸಬೇಕೇ?`,
+      'ml-IN': `${draft.supplierName} ൽ നിന്ന് ${item?.quantity} ${item?.unit} ${item?.productName} ₹${amt} ന് വാങ്ങിയത് സ്റ്റോക്കിൽ ചേർക്കട്ടേ?`,
+      'mr-IN': `${draft.supplierName} कडून ${item?.quantity} ${item?.unit} ${item?.productName} ₹${amt} ला खरेदी केले. स्टॉकमध्ये जोडू का?`,
+      'bn-IN': `${draft.supplierName} এর কাছ থেকে ${item?.quantity} ${item?.unit} ${item?.productName} ₹${amt} দিয়ে কেনা হয়েছে। স্টকে যোগ করব?`,
     });
   }
 
@@ -773,16 +799,26 @@ function buildConfirmationPrompt(draft: ParsedTransactionDraft, lang: VoiceLangu
       en: `Record ₹${amt} expense under ${draft.expenseCategory}. Should I save?`,
       hi: `${draft.expenseCategory} ke liye ${amt} rupaye kharcha save karna hai. Confirm karein?`,
       te: `${draft.expenseCategory} kosam ${amt} rupayalu kharchu save cheyyana?`,
+      'ta-IN': `${draft.expenseCategory} செலவாக ₹${amt} பதிவு செய்து சேமிக்கலாமா?`,
+      'kn-IN': `${draft.expenseCategory} ಅಡಿಯಲ್ಲಿ ₹${amt} ಖರ್ಚನ್ನು ದಾಖಲಿಸಿ ಉಳಿಸಬೇಕೇ?`,
+      'ml-IN': `${draft.expenseCategory} വിഭാഗത്തിൽ ₹${amt} ചെലവ് രേഖപ്പെടുത്തട്ടേ?`,
+      'mr-IN': `${draft.expenseCategory} अंतर्गत ₹${amt} खर्च नोंदवून सेव्ह करू का?`,
+      'bn-IN': `${draft.expenseCategory} খাতে ₹${amt} খরচ সংরক্ষণ করব?`,
     });
   }
 
   if (draft.intent === 'stock_adjust') {
-     const item = draft.items[0];
+    const item = draft.items[0];
     const isDeduct = draft.stockDeltaDirection === 'deduct';
     return pickLang(lang, {
       en: `${isDeduct ? 'Deduct' : 'Add'} ${item?.quantity} ${item?.unit} ${item?.productName} ${isDeduct ? 'from' : 'to'} inventory. Confirm?`,
       hi: `Stock mein ${item?.quantity} ${item?.productName} ${isDeduct ? 'kam karne' : 'add karne'} hain. Confirm karein?`,
       te: `Stock lo ${item?.quantity} ${item?.productName} ${isDeduct ? 'tagginchala' : 'kalapala'}? Confirm cheyyandi.`,
+      'ta-IN': `${item?.quantity} ${item?.unit} ${item?.productName} ${isDeduct ? 'இருப்பிலிருந்து குறைக்க' : 'இருப்பில் சேர்க்க'}. உறுதிப்படுத்துங்கள்.`,
+      'kn-IN': `${item?.quantity} ${item?.unit} ${item?.productName} ${isDeduct ? 'ಸ್ಟಾಕ್‌ನಿಂದ ಕಡಿಮೆ' : 'ಸ್ಟಾಕ್‌ಗೆ ಸೇರಿಸ'}ಬೇಕೇ?`,
+      'ml-IN': `${item?.quantity} ${item?.unit} ${item?.productName} ${isDeduct ? 'സ്റ്റോക്കിൽ നിന്ന് കുറയ്ക്ക' : 'സ്റ്റോക്കിൽ ചേർക്ക'}ട്ടേ?`,
+      'mr-IN': `${item?.quantity} ${item?.unit} ${item?.productName} ${isDeduct ? 'स्टॉकमधून कमी' : 'स्टॉकमध्ये जोड'}ू का?`,
+      'bn-IN': `${item?.quantity} ${item?.unit} ${item?.productName} ${isDeduct ? 'স্টক থেকে কমাব' : 'স্টকে যোগ করব'}?`,
     });
   }
 
@@ -792,6 +828,11 @@ function buildConfirmationPrompt(draft: ParsedTransactionDraft, lang: VoiceLangu
       en: `Add new product ${draft.newProductName} at ₹${price} per ${draft.newProductUnit || 'kg'}. Confirm?`,
       hi: `Naya product ${draft.newProductName} ${price} rupaye per ${draft.newProductUnit || 'kg'} add karna hai. Confirm karein?`,
       te: `Kotta product ${draft.newProductName} ${price} rupayalu per ${draft.newProductUnit || 'kg'} add cheyyala?`,
+      'ta-IN': `${draft.newProductName} என்ற புதிய பொருளை ${draft.newProductUnit || 'kg'}க்கு ₹${price} விலையில் சேர்க்கலாமா?`,
+      'kn-IN': `${draft.newProductName} ಎಂಬ ಹೊಸ ಉತ್ಪನ್ನವನ್ನು ${draft.newProductUnit || 'kg'} ಗೆ ₹${price} ಬೆಲೆಯಲ್ಲಿ ಸೇರಿಸಬೇಕೇ?`,
+      'ml-IN': `${draft.newProductName} എന്ന പുതിയ ഉൽപ്പന്നം ${draft.newProductUnit || 'kg'} ന് ₹${price} വിലയിൽ ചേർക്കട്ടേ?`,
+      'mr-IN': `${draft.newProductName} हा नवीन उत्पादन ${draft.newProductUnit || 'kg'} ला ₹${price} दराने जोडू का?`,
+      'bn-IN': `${draft.newProductName} নতুন পণ্যটি ${draft.newProductUnit || 'kg'} প্রতি ₹${price} দামে যোগ করব?`,
     });
   }
 
@@ -799,8 +840,13 @@ function buildConfirmationPrompt(draft: ParsedTransactionDraft, lang: VoiceLangu
     en: 'Please review the details and confirm to save.',
     hi: 'Details check karke confirm karein.',
     te: 'Vivaralu chusi confirm cheyyandi.',
+    'ta-IN': 'விவரங்களைச் சரிபார்த்து சேமிக்க உறுதிப்படுத்துங்கள்.',
+    'kn-IN': 'ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಉಳಿಸಲು ದೃಢೀಕರಿಸಿ.',
+    'ml-IN': 'വിവരങ്ങൾ പരിശോധിച്ച് സേവ് ചെയ്യാൻ സ്ഥിരീകരിക്കുക.',
+    'mr-IN': 'तपशील तपासून सेव्ह करण्यासाठी पुष्टी करा.',
+    'bn-IN': 'বিস্তারিত যাচাই করে সংরক্ষণ নিশ্চিত করুন।',
   });
-}
+}  
 
 function buildClarificationPrompt(draft: ParsedTransactionDraft, lang: VoiceLanguage): string {
   const first = draft.clarifications[0];
@@ -811,33 +857,62 @@ function buildClarificationPrompt(draft: ParsedTransactionDraft, lang: VoiceLang
       en: 'Which customer account should I add this to? Please say the customer name.',
       hi: 'Kis customer ke account mein add karun?',
       te: 'Ye customer khata lo add cheyyali? Peru cheppandi.',
+      'ta-IN': 'எந்த வாடிக்கையாளர் கணக்கில் இதைச் சேர்க்க வேண்டும்? வாடிக்கையாளர் பெயரைச் சொல்லுங்கள்.',
+      'kn-IN': 'ಯಾವ ಗ್ರಾಹಕರ ಖಾತೆಗೆ ಇದನ್ನು ಸೇರಿಸಬೇಕು? ಗ್ರಾಹಕರ ಹೆಸರನ್ನು ಹೇಳಿ.',
+      'ml-IN': 'ഏത് ഉപഭോക്താവിന്റെ അക്കൗണ്ടിലാണ് ഇത് ചേർക്കേണ്ടത്? ഉപഭോക്താവിന്റെ പേര് പറയൂ.',
+      'mr-IN': 'हे कोणत्या ग्राहकाच्या खात्यात जोडायचे? ग्राहकाचे नाव सांगा.',
+      'bn-IN': 'কোন গ্রাহকের খাতায় এটি যোগ করব? গ্রাহকের নাম বলুন।',
     });
   }
+
   if (first.field === 'totalAmount') {
     return pickLang(lang, {
       en: 'What is the total rupee amount? Please say the amount.',
       hi: 'Kitne rupaye hain? Kripya amount batayein.',
       te: 'Entha rupayalu? Dayachesi amount cheppandi.',
+      'ta-IN': 'மொத்த தொகை எவ்வளவு? தயவுசெய்து தொகையைச் சொல்லுங்கள்.',
+      'kn-IN': 'ಒಟ್ಟು ಹಣ ಎಷ್ಟು? ದಯವಿಟ್ಟು ಮೊತ್ತವನ್ನು ಹೇಳಿ.',
+      'ml-IN': 'ആകെ തുക എത്രയാണ്? ദയവായി തുക പറയൂ.',
+      'mr-IN': 'एकूण रक्कम किती आहे? कृपया रक्कम सांगा.',
+      'bn-IN': 'মোট টাকার পরিমাণ কত? অনুগ্রহ করে পরিমাণ বলুন।',
     });
   }
+
   if (first.field === 'product') {
     return pickLang(lang, {
       en: 'Which product is this? Please say the product name like rice, sugar, oil, or milk.',
       hi: 'Kaun sa product hai? Jaise rice, sugar, oil ya milk batayein.',
       te: 'Ye product idi? Rice, sugar, oil leda milk lanti peru cheppandi.',
+      'ta-IN': 'இது எந்தப் பொருள்? அரிசி, சர்க்கரை, எண்ணெய் அல்லது பால் போன்ற பொருளின் பெயரைச் சொல்லுங்கள்.',
+      'kn-IN': 'ಇದು ಯಾವ ಉತ್ಪನ್ನ? ಅಕ್ಕಿ, ಸಕ್ಕರೆ, ಎಣ್ಣೆ ಅಥವಾ ಹಾಲಿನಂತಹ ಉತ್ಪನ್ನದ ಹೆಸರನ್ನು ಹೇಳಿ.',
+      'ml-IN': 'ഏത് ഉൽപ്പന്നമാണിത്? അരി, പഞ്ചസാര, എണ്ണ അല്ലെങ്കിൽ പാൽ പോലുള്ള ഉൽപ്പന്നത്തിന്റെ പേര് പറയൂ.',
+      'mr-IN': 'हे कोणते उत्पादन आहे? तांदूळ, साखर, तेल किंवा दूध यासारख्या वस्तूचे नाव सांगा.',
+      'bn-IN': 'এটি কোন পণ্য? চাল, চিনি, তেল বা দুধের মতো পণ্যের নাম বলুন।',
     });
   }
+
   if (first.field === 'quantity') {
     return pickLang(lang, {
       en: 'How much quantity? Please say the number of bags, kilos, or packs.',
       hi: 'Kitni quantity hai? Jaise 2 kilo ya 1 bag batayein.',
       te: 'Entha quantity? Enni kg leda packets cheppandi.',
+      'ta-IN': 'எவ்வளவு அளவு? கிலோ, பைகள் அல்லது பாக்கெட்டுகளின் எண்ணிக்கையைச் சொல்லுங்கள்.',
+      'kn-IN': 'ಎಷ್ಟು ಪ್ರಮಾಣ? ಕಿಲೋ, ಚೀಲಗಳು ಅಥವಾ ಪ್ಯಾಕೆಟ್‌ಗಳ ಸಂಖ್ಯೆಯನ್ನು ಹೇಳಿ.',
+      'ml-IN': 'എത്ര അളവ്? കിലോ, ബാഗുകൾ അല്ലെങ്കിൽ പാക്കറ്റുകളുടെ എണ്ണം പറയൂ.',
+      'mr-IN': 'किती प्रमाण आहे? किलो, पिशव्या किंवा पॅकेटची संख्या सांगा.',
+      'bn-IN': 'কত পরিমাণ? কিলো, ব্যাগ বা প্যাকেটের সংখ্যা বলুন।',
     });
   }
+
   return pickLang(lang, {
     en: 'I could not tell if this is a sale, udhaar, stock update, or expense. Please say it again with the item or amount.',
     hi: 'Mujhe clear samajh nahi aaya. Kya yeh sale, udhaar, stock ya kharcha hai? Item aur amount ke saath bolein.',
     te: 'Idi sale, appu, stock leda kharchu ani clear ga ledu. Item mariyu amount tho malli cheppandi.',
+    'ta-IN': 'இது விற்பனையா, கடனா, ஸ்டாக் மாற்றமா அல்லது செலவா என்று புரியவில்லை. பொருள் அல்லது தொகையுடன் மீண்டும் சொல்லுங்கள்.',
+    'kn-IN': 'ಇದು ಮಾರಾಟವೇ, ಸಾಲವೇ, ಸ್ಟಾಕ್ ಅಪ್‌ಡೇಟ್‌ವೇ ಅಥವಾ ಖರ್ಚೇ ಎಂದು ತಿಳಿಯಲಿಲ್ಲ. ಉತ್ಪನ್ನ ಅಥವಾ ಮೊತ್ತದೊಂದಿಗೆ ಮತ್ತೆ ಹೇಳಿ.',
+    'ml-IN': 'ഇത് വിൽപ്പനയാണോ, കടമാണോ, സ്റ്റോക്ക് മാറ്റമാണോ, ചെലവാണോ എന്ന് മനസ്സിലായില്ല. ഉൽപ്പന്നമോ തുകയോ ചേർത്ത് വീണ്ടും പറയൂ.',
+    'mr-IN': 'हे विक्री, उधारी, स्टॉक अपडेट की खर्च आहे हे समजले नाही. वस्तू किंवा रक्कम सांगून पुन्हा बोला.',
+    'bn-IN': 'এটি বিক্রি, ধার, স্টক আপডেট নাকি খরচ তা বুঝতে পারিনি। পণ্য বা পরিমাণসহ আবার বলুন।',
   });
 }
 
@@ -864,11 +939,17 @@ export function executeDraftAction(
       if (!prod || !item.quantity || item.quantity <= 0) {
         return {
           ok: false,
-          replyText: pickLang(lang, {
-            en: 'Cannot save yet: invalid product or quantity.',
-            hi: 'Abhi save nahi ho sakta: product ya quantity sahi nahi hai.',
-            te: 'Save cheyyadam kudarledu: product leda quantity sarigga ledu.',
-          }),
+            replyText: pickLang(lang, {
+  en: `Done! Sale saved and bill ${res.invoiceNumber} generated for ₹${formatRupeePlain(total)}.`,
+  hi: `Done! Sale save ho gayi. Bill ${res.invoiceNumber} (${formatRupeePlain(total)} rupaye) ban gaya hai.`,
+  te: `Done! Sale save ayindi. Bill ${res.invoiceNumber} (${formatRupeePlain(total)} rupayalu) tayarayindi.`,
+  'ta-IN': `விற்பனை சேமிக்கப்பட்டது! பில் ${res.invoiceNumber} உருவாக்கப்பட்டது. மொத்தம் ₹${formatRupeePlain(total)}.`,
+  'kn-IN': `ಮಾರಾಟವನ್ನು ಉಳಿಸಲಾಗಿದೆ! ಬಿಲ್ ${res.invoiceNumber} ರಚಿಸಲಾಗಿದೆ. ಒಟ್ಟು ₹${formatRupeePlain(total)}.`,
+  'ml-IN': `വിൽപ്പന സേവ് ചെയ്തു! ബിൽ ${res.invoiceNumber} സൃഷ്ടിച്ചു. ആകെ ₹${formatRupeePlain(total)}.`,
+  'mr-IN': `विक्री सेव्ह झाली! बिल ${res.invoiceNumber} तयार झाले. एकूण ₹${formatRupeePlain(total)}.`,
+  'bn-IN': `বিক্রি সংরক্ষিত হয়েছে! বিল ${res.invoiceNumber} তৈরি হয়েছে। মোট ₹${formatRupeePlain(total)}.`,
+             }),
+          
           error: 'Invalid product or quantity.',
         };
       }
@@ -921,11 +1002,16 @@ export function executeDraftAction(
       ok: true,
       nextState: res.state,
       savedBillId: billId,
-      replyText: pickLang(lang, {
-        en: `Done! Sale saved and bill ${res.invoiceNumber} generated for ₹${formatRupeePlain(total)}.`,
-        hi: `Done! Sale save ho gayi. Bill ${res.invoiceNumber} (${formatRupeePlain(total)} rupaye) ban gaya hai.`,
-        te: `Done! Sale save ayindi. Bill ${res.invoiceNumber} (${formatRupeePlain(total)} rupayalu) tayarayindi.`,
-      }),
+      replyText: res.error || pickLang(lang, {
+  en: 'Could not save sale.',
+  hi: 'Sale save nahi ho saki.',
+  te: 'Sale save cheyalekapoyamu.',
+  'ta-IN': 'விற்பனையை சேமிக்க முடியவில்லை.',
+  'kn-IN': 'ಮಾರಾಟವನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+  'ml-IN': 'വിൽപ്പന സംരക്ഷിക്കാൻ കഴിഞ്ഞില്ല.',
+  'mr-IN': 'विक्री सेव्ह करता आली नाही.',
+  'bn-IN': 'বিক্রয় সংরক্ষণ করা যায়নি।',
+}),
     };
   }
 
@@ -964,10 +1050,15 @@ export function executeDraftAction(
       nextState: res.state,
       savedBillId: billId,
       replyText: pickLang(lang, {
-        en: `Done! ₹${formatRupeePlain(amt)} udhaar successfully added to ${draft.customerName}'s account.`,
-        hi: `Done! ${draft.customerName} ka ${formatRupeePlain(amt)} rupaye udhaar successfully add ho gaya.`,
-        te: `Done! ${draft.customerName} khata lo ${formatRupeePlain(amt)} rupayalu appu successfully add ayindi.`,
-      }),
+  en: `Done! ₹${formatRupeePlain(amt)} udhaar successfully added to ${draft.customerName}'s account.`,
+  hi: `Done! ${draft.customerName} ka ${formatRupeePlain(amt)} rupaye udhaar successfully add ho gaya.`,
+  te: `Done! ${draft.customerName} khata lo ${formatRupeePlain(amt)} rupayalu appu successfully add ayindi.`,
+  'ta-IN': `Done! ${draft.customerName} கணக்கில் ₹${formatRupeePlain(amt)} கடன் சேர்க்கப்பட்டது.`,
+  'kn-IN': `Done! ${draft.customerName} ಅವರ ಖಾತೆಗೆ ₹${formatRupeePlain(amt)} ಸಾಲವನ್ನು ಸೇರಿಸಲಾಗಿದೆ.`,
+  'ml-IN': `Done! ${draft.customerName} ന്റെ അക്കൗണ്ടിൽ ₹${formatRupeePlain(amt)} കടം ചേർത്തു.`,
+  'mr-IN': `Done! ${draft.customerName} यांच्या खात्यात ₹${formatRupeePlain(amt)} उधारी जोडली.`,
+  'bn-IN': `Done! ${draft.customerName} এর খাতায় ₹${formatRupeePlain(amt)} ধার যোগ করা হয়েছে।`,
+     }),
     };
   }
 
@@ -981,10 +1072,15 @@ export function executeDraftAction(
       return {
         ok: false,
         replyText: pickLang(lang, {
-          en: 'Customer not found in your udhaar list.',
-          hi: 'Customer udhaar list mein nahi mila.',
-          te: 'Customer mee appu list lo kanipinchaledu.',
-        }),
+  en: `Done! ₹${formatRupeePlain(amt)} payment from ${cust.name} recorded. Remaining balance is ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+  hi: `Done! ${cust.name} ka ${formatRupeePlain(amt)} rupaye payment record ho gaya. Ab ${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} rupaye baaki hai.`,
+  te: `Done! ${cust.name} nundi ${formatRupeePlain(amt)} rupayalu payment record ayindi. Migilina baaki ${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} rupayalu.`,
+  'ta-IN': `Done! ${cust.name} இடமிருந்து ₹${formatRupeePlain(amt)} பணம் பெறப்பட்டது. மீதமுள்ள கடன் ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+  'kn-IN': `Done! ${cust.name} ಅವರಿಂದ ₹${formatRupeePlain(amt)} ಪಾವತಿ ದಾಖಲಿಸಲಾಗಿದೆ. ಉಳಿದ ಬಾಕಿ ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+  'ml-IN': `Done! ${cust.name} ൽ നിന്ന് ₹${formatRupeePlain(amt)} പേയ്‌മെന്റ് രേഖപ്പെടുത്തി. ബാക്കി തുക ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+  'mr-IN': `Done! ${cust.name} यांच्याकडून ₹${formatRupeePlain(amt)} पेमेंट नोंदवले. उर्वरित बाकी ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+  'bn-IN': `Done! ${cust.name} এর কাছ থেকে ₹${formatRupeePlain(amt)} পেমেন্ট নথিভুক্ত হয়েছে। বাকি ধার ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+   }),
         error: 'Customer not found.',
       };
     }
@@ -1005,10 +1101,16 @@ export function executeDraftAction(
     return {
       ok: true,
       nextState: res.state,
-      replyText: pickLang(lang, {
-        en: `Done! ₹${formatRupeePlain(amt)} payment from ${cust.name} recorded. Remaining balance is ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
-        hi: `Done! ${cust.name} ka ${formatRupeePlain(amt)} rupaye payment record ho gaya. Ab ${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} rupaye baaki hai.`,
-        te: `Done! ${cust.name} nundi ${formatRupeePlain(amt)} rupayalu payment record ayindi. Migilina baaki ${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} rupayalu.`,
+      formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} 
+  replyText: res.error || pickLang(lang, {
+  en: 'Could not record repayment.',
+  hi: 'Repayment record nahi ho saka.',
+  te: 'Repayment record cheyalekapoyamu.',
+  'ta-IN': 'திருப்பிச் செலுத்திய தொகையை பதிவு செய்ய முடியவில்லை.',
+  'kn-IN': 'ಮರುಪಾವತಿಯನ್ನು ದಾಖಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+  'ml-IN': 'തിരിച്ചടവ് രേഖപ്പെടുത്താൻ കഴിഞ്ഞില്ല.',
+  'mr-IN': 'परतफेड नोंदवता आली नाही.',
+  'bn-IN': 'পরিশোধ নথিভুক্ত করা যায়নি।',
       }),
     };
   }
@@ -1035,10 +1137,15 @@ export function executeDraftAction(
       ok: true,
       nextState: res.state,
       replyText: pickLang(lang, {
-        en: `Done! Added ${item.quantity} ${item.unit} ${item.productName} to inventory for ₹${formatRupeePlain(amt)}.`,
-        hi: `Done! ${item.quantity} ${item.productName} stock mein add ho gaya hai.`,
-        te: `Done! ${item.quantity} ${item.unit} ${item.productName} stock lo add ayindi.`,
-      }),
+  en: `Done! Added ${item.quantity} ${item.unit} ${item.productName} to inventory for ₹${formatRupeePlain(amt)}.`,
+  hi: `Done! ${item.quantity} ${item.productName} stock mein add ho gaya hai.`,
+  te: `Done! ${item.quantity} ${item.unit} ${item.productName} stock lo add ayindi.`,
+  'ta-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)}க்கு இருப்பில் சேர்க்கப்பட்டது.`,
+  'kn-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} ಗೆ ಸ್ಟಾಕ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.`,
+  'ml-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} ന് സ്റ്റോക്കിൽ ചേർത്തു.`,
+  'mr-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} साठी स्टॉकमध्ये जोडले.`,
+  'bn-IN': `Done! ${item.quantity} ${item.unit} ${item.productName} ₹${formatRupeePlain(amt)} দিয়ে স্টকে যোগ করা হয়েছে।`,
+    }),
     };
   }
 
@@ -1059,10 +1166,15 @@ export function executeDraftAction(
       ok: true,
       nextState: res.state,
       replyText: pickLang(lang, {
-        en: `Done! ${draft.expenseCategory} expense of ₹${formatRupeePlain(amt)} saved.`,
-        hi: `Done! ${draft.expenseCategory} ka ${formatRupeePlain(amt)} rupaye kharcha save ho gaya.`,
-        te: `Done! ${draft.expenseCategory} kharchu ${formatRupeePlain(amt)} rupayalu save ayindi.`,
-      }),
+  en: `Done! ${draft.expenseCategory} expense of ₹${formatRupeePlain(amt)} saved.`,
+  hi: `Done! ${draft.expenseCategory} ka ${formatRupeePlain(amt)} rupaye kharcha save ho gaya.`,
+  te: `Done! ${draft.expenseCategory} kharchu ${formatRupeePlain(amt)} rupayalu save ayindi.`,
+  'ta-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} செலவு சேமிக்கப்பட்டது.`,
+  'kn-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} ಖರ್ಚು ಉಳಿಸಲಾಗಿದೆ.`,
+  'ml-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} ചെലവ് സേവ് ചെയ്തു.`,
+  'mr-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} खर्च सेव्ह झाला.`,
+  'bn-IN': `Done! ₹${formatRupeePlain(amt)} ${draft.expenseCategory} খরচ সংরক্ষণ করা হয়েছে।`,
+}),
     };
   }
 
@@ -1087,10 +1199,15 @@ export function executeDraftAction(
       ok: true,
       nextState: res.state,
       replyText: pickLang(lang, {
-        en: `Done! ${item.productName} stock updated to ${updatedProd?.stock} ${item.unit}.`,
-        hi: `Done! ${item.productName} ka stock update hokar ${updatedProd?.stock} ${item.unit} ho gaya hai.`,
-        te: `Done! ${item.productName} stock ${updatedProd?.stock} ${item.unit} ki update ayindi.`,
-      }),
+  en: `Done! ${item.productName} stock updated to ${updatedProd?.stock} ${item.unit}.`,
+  hi: `Done! ${item.productName} ka stock update hokar ${updatedProd?.stock} ${item.unit} ho gaya hai.`,
+  te: `Done! ${item.productName} stock ${updatedProd?.stock} ${item.unit} ki update ayindi.`,
+  'ta-IN': `Done! ${item.productName} இருப்பு ${updatedProd?.stock} ${item.unit} ஆக புதுப்பிக்கப்பட்டது.`,
+  'kn-IN': `Done! ${item.productName} ಸ್ಟಾಕ್ ${updatedProd?.stock} ${item.unit} ಗೆ ನವೀಕರಿಸಲಾಗಿದೆ.`,
+  'ml-IN': `Done! ${item.productName} സ്റ്റോക്ക് ${updatedProd?.stock} ${item.unit} ആയി പുതുക്കി.`,
+  'mr-IN': `Done! ${item.productName} चा स्टॉक ${updatedProd?.stock} ${item.unit} झाला.`,
+  'bn-IN': `Done! ${item.productName} এর স্টক ${updatedProd?.stock} ${item.unit} এ আপডেট হয়েছে।`,
+}),
     };
   }
 
@@ -1114,10 +1231,15 @@ export function executeDraftAction(
       ok: true,
       nextState: res.state,
       replyText: pickLang(lang, {
-        en: `Done! Added ${name} to your shop inventory at ₹${formatRupeePlain(price)} per ${unit}.`,
-        hi: `Done! Naya product ${name} ${formatRupeePlain(price)} rupaye per ${unit} add ho gaya.`,
-        te: `Done! Kotta product ${name} ${formatRupeePlain(price)} rupayalatho inventory lo add ayindi.`,
-      }),
+  en: `Done! Added ${name} to your shop inventory at ₹${formatRupeePlain(price)} per ${unit}.`,
+  hi: `Done! Naya product ${name} ${formatRupeePlain(price)} rupaye per ${unit} add ho gaya.`,
+  te: `Done! Kotta product ${name} ${formatRupeePlain(price)} rupayalatho inventory lo add ayindi.`,
+  'ta-IN': `Done! ${name} புதிய பொருளாக ${unit}க்கு ₹${formatRupeePlain(price)} விலையில் சேர்க்கப்பட்டது.`,
+  'kn-IN': `Done! ${name} ಹೊಸ ಉತ್ಪನ್ನವಾಗಿ ${unit} ಗೆ ₹${formatRupeePlain(price)} ಬೆಲೆಯಲ್ಲಿ ಸೇರಿಸಲಾಗಿದೆ.`,
+  'ml-IN': `Done! ${name} പുതിയ ഉൽപ്പന്നമായി ${unit} ന് ₹${formatRupeePlain(price)} വിലയിൽ ചേർത്തു.`,
+  'mr-IN': `Done! ${name} नवीन उत्पादन म्हणून ${unit} ला ₹${formatRupeePlain(price)} दराने जोडले.`,
+  'bn-IN': `Done! ${name} নতুন পণ্য হিসেবে ${unit} প্রতি ₹${formatRupeePlain(price)} দামে যোগ করা হয়েছে।`,
+}),
     };
   }
 
