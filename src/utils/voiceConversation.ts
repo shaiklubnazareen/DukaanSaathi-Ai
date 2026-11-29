@@ -1,0 +1,1318 @@
+import {
+  adjustProductStock,
+  commitConfirmedExpense,
+  commitConfirmedPurchase,
+  commitConfirmedRepayment,
+  commitConfirmedSale,
+  upsertProduct,
+} from '../storage/shopStore';
+import {
+  ParsedTransactionDraft,
+  PaymentMethod,
+  SaleLineItem,
+  ShopState,
+  VoiceLanguage,
+} from '../types';
+import {
+  formatDateShort,
+  isSameLocalDay,
+  isSameLocalMonth,
+  isWithinLastDays,
+  roundMoney,
+} from './format';
+import { answerShopQuestion } from './shopQuery';
+import { parseVoiceTransaction } from './voiceParser';
+
+export type ConversationMachineState =
+  | 'IDLE'
+  | 'LISTENING'
+  | 'PROCESSING'
+  | 'AWAITING_CONFIRMATION'
+  | 'SAVING'
+  | 'SPEAKING'
+  | 'ERROR';
+
+export interface ConversationContext {
+  pendingDraft: ParsedTransactionDraft | null;
+  confirmedPromptedDraftIds: string[];
+  savedDraftIds: string[];
+  lastCustomerName: string | null;
+  lastProductId: string | null;
+}
+
+export interface ConversationTurnResult {
+  replyText: string;
+  spokenText: string;
+  nextContext: ConversationContext;
+  nextState?: ShopState;
+  savedBillId?: string;
+  awaitingConfirmation: boolean;
+  awaitingClarification: boolean;
+  shouldStopSession?: boolean;
+  statusTag: string;
+  error?: string;
+}
+
+export function createInitialConversationContext(): ConversationContext {
+  return {
+    pendingDraft: null,
+    confirmedPromptedDraftIds: [],
+    savedDraftIds: [],
+    lastCustomerName: null,
+    lastProductId: null,
+  };
+}
+
+/**
+ * Recognizes affirmative confirmation responses in English, Hindi, Telugu, and mixed speech.
+ * Rejects unrelated sentences so random speech is never treated as confirmation.
+ */
+export function isAffirmativeConfirmation(text: string): boolean {
+  const clean = text
+    .trim()
+    .toLowerCase()
+    .replace(/[.,!?।]+$/g, '')
+    .replace(/\s+/g, ' ');
+
+  if (!clean) return false;
+
+  const exactMatches = new Set([
+    'yes',
+    'yes please',
+    'yes confirm',
+    'yes save',
+    'yes save it',
+    'yeah',
+    'yep',
+    'yup',
+    'ok',
+    'okay',
+    'ok save',
+    'okay save',
+    'ok confirm',
+    'confirm',
+    'confirm it',
+    'confirmed',
+    'save',
+    'save it',
+    'done',
+    'correct',
+    'right',
+    'sure',
+    'proceed',
+    'go ahead',
+    'do it',
+    // Hindi / Hinglish
+    'haan',
+    'ha',
+    'han',
+    'haan ji',
+    'han ji',
+    'haanji',
+    'ji',
+    'ji haan',
+    'karo',
+    'kar do',
+    'kardo',
+    'save karo',
+    'save kar do',
+    'confirm karo',
+    'confirm kar do',
+    'theek hai',
+    'thik hai',
+    'theek',
+    'thik',
+    'bilkul',
+    'sahi hai',
+    'sahi',
+    'हाँ',
+    'हां',
+    'जी',
+    'जी हाँ',
+    'करो',
+    'कर दो',
+    'सेव करो',
+    'ठीक है',
+    'सही है',
+    // Telugu / Tenglish
+    'avunu',
+    'avunu cheyyi',
+    'avunu save cheyyi',
+    'sare',
+    'sare cheyyi',
+    'cheyyi',
+    'chey',
+    'save cheyyi',
+    'confirm cheyyi',
+    'ok cheyyi',
+    'అవును',
+    'సరే',
+    'చేయి',
+    'సేవ్ చేయి',
+  ]);
+
+  if (exactMatches.has(clean)) return true;
+
+  // Handle short repeated confirmations like "haan haan", "yes yes", "ok ok"
+  const words = clean.split(' ');
+  if (words.length <= 3 && words.every((w) => exactMatches.has(w))) {
+    return true;
+  }
+
+  // Short explicit confirm phrases up to 4 words
+  if (
+    words.length <= 4 &&
+    /^(yes|yeah|haan|ha|han|ji|ok|okay|avunu|sare)\s+(save|confirm|karo|kar do|cheyyi|it|please|bhai|garu)(\s+(it|karo|cheyyi|please))?$/i.test(
+      clean
+    )
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Recognizes negative / cancellation responses in English, Hindi, Telugu, and mixed speech.
+ */
+export function isNegativeCancellation(text: string): boolean {
+  const clean = text
+    .trim()
+    .toLowerCase()
+    .replace(/[.,!?।]+$/g, '')
+    .replace(/\s+/g, ' ');
+
+  if (!clean) return false;
+
+  const exactNegatives = new Set([
+    'no',
+    'nope',
+    'cancel',
+    'cancel it',
+    'stop',
+    'stop it',
+    'discard',
+    "don't",
+    'dont',
+    "don't save",
+    'dont save',
+    'do not save',
+    'abort',
+    'nevermind',
+    'never mind',
+    'forget it',
+    // Hindi / Hinglish
+    'nahi',
+    'nahin',
+    'na',
+    'mat karo',
+    'mat save karo',
+    'save mat karo',
+    'ruko',
+    'cancel karo',
+    'band karo',
+    'rehne do',
+    'नहीं',
+    'मत करो',
+    'रुको',
+    'कैंसल करो',
+    // Telugu / Tenglish
+    'kaadu',
+    'kadu',
+    'vaddu',
+    'oddu',
+    'apeyyi',
+    'cancel cheyyi',
+    'save vaddu',
+    'వద్దు',
+    'కాదు',
+    'ఆపేయి',
+  ]);
+
+  if (exactNegatives.has(clean)) return true;
+
+  const words = clean.split(' ');
+  if (words.length <= 3 && words.every((w) => exactNegatives.has(w))) {
+    return true;
+  }
+
+  return false;
+}
+
+function pickLang<T>(lang: VoiceLanguage, map: { en: T; hi: T; te: T }): T {
+  if (lang === 'hi-IN') return map.hi;
+  if (lang === 'te-IN') return map.te;
+  return map.en;
+}
+
+function formatRupeePlain(amount: number): string {
+  const n = Math.round(amount * 100) / 100;
+  return Number.isInteger(n) ? String(n) : n.toFixed(2);
+}
+
+export function detectQueryReply(
+  input: string,
+  lang: VoiceLanguage,
+  state: ShopState,
+  context: ConversationContext
+): {
+  matched: boolean;
+  replyText: string;
+  spokenText: string;
+  nextContext: ConversationContext;
+  statusTag: string;
+} | null {
+  let lower = input.toLowerCase().trim();
+
+  if (
+    context.lastCustomerName &&
+    /\b(his|her|him|unka|uski|uske|athani|ame|valla)\b/i.test(lower)
+  ) {
+    lower = `${lower} ${context.lastCustomerName.toLowerCase()}`;
+  }
+
+  const hasTransactionAction =
+    /\b(paid|pay|gave|bought|buy|sold|sell|add|record|repay|diye|diya|ichadu|ichindi|becho|kharida|konnadu|ammu|udhaar add|appu rayi|likho|spend|spent)\b/i.test(
+      lower
+    );
+  const hasTransactionNumber =
+    /\d/.test(lower.replace(/\b7\s*days\b/gi, '')) ||
+    /\b(one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch|oka|okati|rendu|moodu|naalugu|aidu|kilo|kg|bag|bags|packet|packets|litre|liter)\b/i.test(
+      lower
+    );
+
+  if (!hasTransactionAction && !hasTransactionNumber) {
+    const unified = answerShopQuestion(input, state, lang, context.lastCustomerName);
+    if (unified.understood) {
+      return {
+        matched: true,
+        replyText: unified.headline,
+        spokenText: unified.spokenText,
+        nextContext: {
+          ...context,
+          lastCustomerName: unified.rememberedCustomer || context.lastCustomerName,
+        },
+        statusTag: unified.matchedTopic,
+      };
+    }
+  }
+
+  // 1. Customer transaction history
+  if (/\b(history|transactions|ledger|khata|hisaab|record|charitra)\b/i.test(lower)) {
+    const cust = state.customers.find((c) => lower.includes(c.name.toLowerCase()));
+    if (cust) {
+      const custSales = state.sales.filter((s) => s.customerId === cust.id);
+      const custRepays = state.repayments.filter((r) => r.customerId === cust.id);
+      const recentSale = custSales[0];
+      const recentRepay = custRepays[0];
+
+      const summaryEn = `${cust.name} has ${custSales.length} sale(s) and ${custRepays.length} repayment(s). Current balance is ₹${formatRupeePlain(cust.outstandingUdhaar)}.${
+        recentSale
+          ? ` Last bill: ${recentSale.invoiceNumber} for ₹${formatRupeePlain(recentSale.totalAmount)} on ${formatDateShort(recentSale.date)}.`
+          : ''
+      }${recentRepay ? ` Last repayment: ₹${formatRupeePlain(recentRepay.amount)}.` : ''}`;
+
+      const summaryHi = `${cust.name} ke ${custSales.length} bills aur ${custRepays.length} payments recorded hain. Abhi ${formatRupeePlain(cust.outstandingUdhaar)} rupaye udhaar baaki hai.${
+        recentSale ? ` Aakhri bill ${formatRupeePlain(recentSale.totalAmount)} rupaye ka tha.` : ''
+      }`;
+
+      const summaryTe = `${cust.name} ki ${custSales.length} bills mariyu ${custRepays.length} payments unnayi. Prastutam ${formatRupeePlain(cust.outstandingUdhaar)} rupayalu baaki undi.`;
+
+      const text = pickLang(lang, { en: summaryEn, hi: summaryHi, te: summaryTe });
+      return {
+        matched: true,
+        replyText: text,
+        spokenText: text,
+        nextContext: { ...context, lastCustomerName: cust.name },
+        statusTag: 'Customer History',
+      };
+    }
+  }
+
+  // 2. Who owes the most?
+  if (
+    /who owes|highest udhaar|most udhaar|sabse zyada udhaar|sabse jyada|evari daggara|ekkuva appu|most credit/.test(
+      lower
+    )
+  ) {
+    const debtors = [...state.customers]
+      .filter((c) => c.outstandingUdhaar > 0)
+      .sort((a, b) => b.outstandingUdhaar - a.outstandingUdhaar);
+
+    if (debtors.length === 0) {
+      const msg = pickLang(lang, {
+        en: 'No customer owes any udhaar right now. All balances are zero.',
+        hi: 'Abhi kisi bhi customer par koi udhaar baaki nahi hai.',
+        te: 'Prastutam evari daggara appu baaki ledu.',
+      });
+      return {
+        matched: true,
+        replyText: msg,
+        spokenText: msg,
+        nextContext: context,
+        statusTag: 'Top Debtor',
+      };
+    }
+
+    const top = debtors[0];
+    const msg = pickLang(lang, {
+      en: `${top.name} owes you the most at ₹${formatRupeePlain(top.outstandingUdhaar)}.`,
+      hi: `Sabse zyada udhaar ${top.name} par hai, ${formatRupeePlain(top.outstandingUdhaar)} rupaye.`,
+      te: `Andarikante ekkuva appu ${top.name} daggara ${formatRupeePlain(top.outstandingUdhaar)} rupayalu undi.`,
+    });
+    return {
+      matched: true,
+      replyText: msg,
+      spokenText: msg,
+      nextContext: { ...context, lastCustomerName: top.name },
+      statusTag: 'Top Debtor',
+    };
+  }
+
+  // 3. Specific customer balance query
+  const hasActionVerb =
+    /\b(paid|pay|gave|bought|buy|sold|sell|add|record|repay|diye|diya|ichadu|ichindi|becho|kharida|konnadu|ammu|udhaar add|appu rayi)\b/i.test(
+      lower
+    );
+  const isBalanceQuestion =
+    /\b(how much|kitna|kitni|entha|balance|owe|owes|baaki|baki|due|udhaar|udhar|appu|check|batao|cheppu|tell)\b/i.test(
+      lower
+    );
+
+  if (!hasActionVerb && isBalanceQuestion) {
+    for (const cust of state.customers) {
+      if (lower.includes(cust.name.toLowerCase())) {
+        const msg = pickLang(lang, {
+          en: `${cust.name} has an outstanding udhaar balance of ₹${formatRupeePlain(cust.outstandingUdhaar)}.`,
+          hi: `${cust.name} par ${formatRupeePlain(cust.outstandingUdhaar)} rupaye udhaar baaki hai.`,
+          te: `${cust.name} daggara ${formatRupeePlain(cust.outstandingUdhaar)} rupayalu appu baaki undi.`,
+        });
+        return {
+          matched: true,
+          replyText: msg,
+          spokenText: msg,
+          nextContext: { ...context, lastCustomerName: cust.name },
+          statusTag: 'Customer Balance',
+        };
+      }
+    }
+  }
+
+  // 4. Total outstanding udhaar query
+  if (
+    !hasActionVerb &&
+    /\b(udhaar|udhar|credit|baaki|baki|appu|उधार|బాకీ)\b/i.test(lower) &&
+    isBalanceQuestion
+  ) {
+    const totalOutstanding = roundMoney(
+      state.customers.reduce((s, c) => s + c.outstandingUdhaar, 0)
+    );
+    const activeCount = state.customers.filter((c) => c.outstandingUdhaar > 0).length;
+    const msg = pickLang(lang, {
+      en: `Total outstanding udhaar is ₹${formatRupeePlain(totalOutstanding)} across ${activeCount} customer${activeCount === 1 ? '' : 's'}.`,
+      hi: `Kul ${activeCount} customers par ${formatRupeePlain(totalOutstanding)} rupaye udhaar baaki hai.`,
+      te: `Motham ${activeCount} mandi customers daggara ${formatRupeePlain(totalOutstanding)} rupayalu baaki undi.`,
+    });
+    return {
+      matched: true,
+      replyText: msg,
+      spokenText: msg,
+      nextContext: context,
+      statusTag: 'Total Udhaar',
+    };
+  }
+
+  // 5. Low-stock products query
+  if (
+    /low stock|low in stock|out of stock|kam stock|takkuva stock|shortage|reorder|कम स्टॉक|తక్కువ స్టాక్/.test(
+      lower
+    )
+  ) {
+    const low = state.products.filter((p) => p.stock <= p.lowStockThreshold);
+    if (low.length === 0) {
+      const msg = pickLang(lang, {
+        en: 'All products are well stocked right now. No low-stock alerts.',
+        hi: 'Abhi sabhi products ka stock sahi hai. Koi item kam nahi hai.',
+        te: 'Prastutam anni products stock lo unnayi. Takkuva stock emi ledu.',
+      });
+      return {
+        matched: true,
+        replyText: msg,
+        spokenText: msg,
+        nextContext: context,
+        statusTag: 'Stock Check',
+      };
+    }
+    const listStr = low.map((p) => `${p.name} (${p.stock} ${p.unit})`).join(', ');
+    const msg = pickLang(lang, {
+      en: `${low.length} product${low.length === 1 ? ' is' : 's are'} low in stock: ${listStr}.`,
+      hi: `${low.length} items kam stock mein hain: ${listStr}.`,
+      te: `${low.length} items stock takkuvaga unnayi: ${listStr}.`,
+    });
+    return {
+      matched: true,
+      replyText: msg,
+      spokenText: msg,
+      nextContext: context,
+      statusTag: 'Low Stock Alert',
+    };
+  }
+
+  // 6. Specific product stock query
+  if (
+    !hasActionVerb &&
+    /\b(stock|left|available|bacha|bache|baki|kitna|kitni|entha|undi|unnayi|remaining|how much)\b/i.test(
+      lower
+    )
+  ) {
+    for (const prod of state.products) {
+      const terms = [prod.name.toLowerCase(), ...prod.aliases.map((a) => a.toLowerCase())];
+      if (terms.some((t) => lower.includes(t))) {
+        const msg = pickLang(lang, {
+          en: `You have ${prod.stock} ${prod.unit}${prod.stock === 1 ? '' : 's'} of ${prod.name} left in stock.`,
+          hi: `Aapke stock mein ${prod.stock} ${prod.name.toLowerCase()}s bache hain.`,
+          te: `Mee stock lo ${prod.stock} ${prod.unit} ${prod.name} migili undi.`,
+        });
+        return {
+          matched: true,
+          replyText: msg,
+          spokenText: msg,
+          nextContext: { ...context, lastProductId: prod.id },
+          statusTag: 'Product Stock',
+        };
+      }
+    }
+  }
+
+  // 7. Cash collected today query
+  if (
+    !hasActionVerb &&
+    /\b(cash|collect|collected|aaya|mila|vachindi|rokham|నగదు|नकद)\b/i.test(lower) &&
+    /\b(how much|kitna|entha|today|aaj|ee roju|total|report)\b/i.test(lower)
+  ) {
+    const todaySalesCash = roundMoney(
+      state.sales
+        .filter((s) => s.confirmed && isSameLocalDay(s.date))
+        .reduce((a, b) => a + b.cashPaid, 0)
+    );
+    const todayRepaid = roundMoney(
+      state.repayments
+        .filter((r) => r.confirmed && isSameLocalDay(r.date))
+        .reduce((a, b) => a + b.amount, 0)
+    );
+    const totalCash = roundMoney(todaySalesCash + todayRepaid);
+    const msg = pickLang(lang, {
+      en: `You collected ₹${formatRupeePlain(totalCash)} today (₹${formatRupeePlain(todaySalesCash)} from sales and ₹${formatRupeePlain(todayRepaid)} from udhaar repayments).`,
+      hi: `Aaj kul ${formatRupeePlain(totalCash)} rupaye cash collect hua hai (${formatRupeePlain(todaySalesCash)} sales se aur ${formatRupeePlain(todayRepaid)} udhaar wapas se).`,
+      te: `Ee roju motham ${formatRupeePlain(totalCash)} rupayalu cash vachindi (sales nundi ${formatRupeePlain(todaySalesCash)} mariyu appu vasulu ${formatRupeePlain(todayRepaid)}).`,
+    });
+    return {
+      matched: true,
+      replyText: msg,
+      spokenText: msg,
+      nextContext: context,
+      statusTag: 'Cash Collected',
+    };
+  }
+
+  // 8. Expenses query
+  if (
+    !hasActionVerb &&
+    /\b(expense|expenses|kharcha|kharch|kharchu|खर्च|ఖర్చు)\b/i.test(lower) &&
+    /\b(how much|what|kitna|entha|today|aaj|ee roju|month|total)\b/i.test(lower)
+  ) {
+    const isMonth = /month|mahine|nela/.test(lower);
+    const matchedExps = state.expenses.filter((e) =>
+      isMonth ? isSameLocalMonth(e.date) : isSameLocalDay(e.date)
+    );
+    const totalExp = roundMoney(matchedExps.reduce((s, e) => s + e.amount, 0));
+    const msg = pickLang(lang, {
+      en: `${isMonth ? "This month's" : "Today's"} confirmed expenses total ₹${formatRupeePlain(totalExp)} across ${matchedExps.length} entry${matchedExps.length === 1 ? '' : 's'}.`,
+      hi: `${isMonth ? 'Is mahine ka' : 'Aaj ka'} kul kharcha ${formatRupeePlain(totalExp)} rupaye hai.`,
+      te: `${isMonth ? 'Ee nela' : 'Ee roju'} motham kharchu ${formatRupeePlain(totalExp)} rupayalu.`,
+    });
+    return {
+      matched: true,
+      replyText: msg,
+      spokenText: msg,
+      nextContext: context,
+      statusTag: 'Expenses Report',
+    };
+  }
+
+  // 9. Reports / Profit / Sales summary query
+  if (
+    !hasActionVerb &&
+    /\b(sale|sales|bikri|sell|sold|report|profit|kamai|munafa|ammakalu|बिक्री|అమ్మకాలు)\b/i.test(
+      lower
+    ) &&
+    /\b(how much|what|show|tell|kitna|kitni|entha|today|aaj|ee roju|week|month|daily|report|hua|huyi|ayindi)\b/i.test(
+      lower
+    )
+  ) {
+    if (/\b(profit|kamai|munafa|laabham)\b/i.test(lower)) {
+      const monthSales = state.sales.filter((s) => isSameLocalMonth(s.date));
+      const rev = roundMoney(monthSales.reduce((a, b) => a + b.totalAmount, 0));
+      const cogs = roundMoney(
+        monthSales.reduce(
+          (a, s) => a + s.items.reduce((x, it) => x + it.quantity * it.purchaseCostPerUnit, 0),
+          0
+        )
+      );
+      const exps = roundMoney(
+        state.expenses.filter((e) => isSameLocalMonth(e.date)).reduce((a, b) => a + b.amount, 0)
+      );
+      const profit = roundMoney(rev - cogs - exps);
+      const msg = pickLang(lang, {
+        en: `This month's estimated net profit is ₹${formatRupeePlain(profit)} on ₹${formatRupeePlain(rev)} sales.`,
+        hi: `Is mahine ka estimated profit ${formatRupeePlain(profit)} rupaye hai (${formatRupeePlain(rev)} rupaye sales par).`,
+        te: `Ee nela andaju laabham ${formatRupeePlain(profit)} rupayalu (${formatRupeePlain(rev)} sales meeda).`,
+      });
+      return {
+        matched: true,
+        replyText: msg,
+        spokenText: msg,
+        nextContext: context,
+        statusTag: 'Profit Report',
+      };
+    }
+
+    if (/\b(week|weekly|7 days|hafte)\b/i.test(lower)) {
+      const weekSales = state.sales.filter((s) => isWithinLastDays(s.date, 7));
+      const total = roundMoney(weekSales.reduce((a, b) => a + b.totalAmount, 0));
+      const msg = pickLang(lang, {
+        en: `Sales in the last 7 days total ₹${formatRupeePlain(total)} across ${weekSales.length} bills.`,
+        hi: `Pichle 7 din mein kul sales ${formatRupeePlain(total)} rupaye hain.`,
+        te: `Gata 7 rojullo motham sales ${formatRupeePlain(total)} rupayalu.`,
+      });
+      return {
+        matched: true,
+        replyText: msg,
+        spokenText: msg,
+        nextContext: context,
+        statusTag: 'Weekly Sales',
+      };
+    }
+
+    if (/\b(month|monthly|mahine|nela)\b/i.test(lower)) {
+      const monthSales = state.sales.filter((s) => isSameLocalMonth(s.date));
+      const total = roundMoney(monthSales.reduce((a, b) => a + b.totalAmount, 0));
+      const msg = pickLang(lang, {
+        en: `This month's total sales are ₹${formatRupeePlain(total)} across ${monthSales.length} bills.`,
+        hi: `Is mahine mein kul sales ${formatRupeePlain(total)} rupaye hain.`,
+        te: `Ee nela motham sales ${formatRupeePlain(total)} rupayalu.`,
+      });
+      return {
+        matched: true,
+        replyText: msg,
+        spokenText: msg,
+        nextContext: context,
+        statusTag: 'Monthly Sales',
+      };
+    }
+
+    const todaySales = state.sales.filter((s) => isSameLocalDay(s.date));
+    const total = roundMoney(todaySales.reduce((a, b) => a + b.totalAmount, 0));
+    const cash = roundMoney(todaySales.reduce((a, b) => a + b.cashPaid, 0));
+    const udhaar = roundMoney(todaySales.reduce((a, b) => a + b.udhaarAmount, 0));
+    const isFullReport = /\breport\b/i.test(lower);
+
+    const msg = pickLang(lang, {
+      en: isFullReport
+        ? `Today's report: Total sales ₹${formatRupeePlain(total)} from ${todaySales.length} bills, cash ₹${formatRupeePlain(cash)}, udhaar ₹${formatRupeePlain(udhaar)}.`
+        : `Today's total sales in your shop are ₹${formatRupeePlain(total)} across ${todaySales.length} bill${todaySales.length === 1 ? '' : 's'}.`,
+      hi: isFullReport
+        ? `Aaj ki report: Kul sales ${formatRupeePlain(total)} rupaye, cash ${formatRupeePlain(cash)} rupaye, aur udhaar ${formatRupeePlain(udhaar)} rupaye hai.`
+        : `Aaj aapki demo shop mein total sales ${formatRupeePlain(total)} rupaye hain.`,
+      te: isFullReport
+        ? `Ee roju report: Motham sales ${formatRupeePlain(total)} rupayalu, cash ${formatRupeePlain(cash)}, appu ${formatRupeePlain(udhaar)} rupayalu.`
+        : `Ee roju mee shop lo motham sales ${formatRupeePlain(total)} rupayalu.`,
+    });
+    return {
+      matched: true,
+      replyText: msg,
+      spokenText: msg,
+      nextContext: context,
+      statusTag: "Today's Sales",
+    };
+  }
+
+  return null;
+}
+
+function buildConfirmationPrompt(draft: ParsedTransactionDraft, lang: VoiceLanguage): string {
+  if (draft.intent === 'sale') {
+    const itemDesc = draft.items
+      .map((i) => `${i.quantity} ${i.unit} ${i.productName}`)
+      .join(' and ');
+    const total = formatRupeePlain(draft.totalAmount || 0);
+    const cash = formatRupeePlain(draft.cashPaid ?? (draft.totalAmount || 0));
+    const udhaar = formatRupeePlain(draft.udhaarAmount || 0);
+
+    if ((draft.udhaarAmount || 0) > 0) {
+      return pickLang(lang, {
+        en: `Sale for ${draft.customerName}: ${itemDesc}, total ₹${total} with ₹${cash} cash and ₹${udhaar} udhaar. Should I save this sale?`,
+        hi: `${draft.customerName} ko ${itemDesc} becha, total ${total} rupaye hai, ${cash} rupaye cash aur ${udhaar} rupaye udhaar. Kya main sale save karun?`,
+        te: `${draft.customerName} ki ${itemDesc}, motham ${total} rupayalu, ${cash} cash mariyu ${udhaar} appu. Nenu sale save cheyyana?`,
+      });
+    }
+
+    return pickLang(lang, {
+      en: `Total for ${itemDesc} is ₹${total}. Should I save this sale?`,
+      hi: `${itemDesc} ka total ${total} rupaye hai. Kya main sale save karun?`,
+      te: `${itemDesc} motham ${total} rupayalu ayindi. Sale save cheyyana?`,
+    });
+  }
+
+  if (draft.intent === 'repayment') {
+    const amt = formatRupeePlain(draft.totalAmount || 0);
+    return pickLang(lang, {
+      en: `Record ₹${amt} udhaar repayment from ${draft.customerName}. Should I confirm?`,
+      hi: `${draft.customerName} ka ${amt} rupaye repayment record karne hain. Confirm karein?`,
+      te: `${draft.customerName} daggara nundi ${amt} rupayalu appu vasulu record cheyyala? Confirm cheyyandi.`,
+    });
+  }
+
+  if (draft.intent === 'udhaar_add') {
+    const amt = formatRupeePlain(draft.totalAmount || 0);
+    return pickLang(lang, {
+      en: `Add ₹${amt} udhaar to ${draft.customerName}'s account. Confirm?`,
+      hi: `${draft.customerName} ke account mein ${amt} rupaye udhaar add karne hain. Confirm karein?`,
+      te: `${draft.customerName} khata lo ${amt} rupayalu appu add cheyyala? Confirm cheyyandi.`,
+    });
+  }
+
+  if (draft.intent === 'purchase') {
+    const item = draft.items[0];
+    const amt = formatRupeePlain(draft.totalAmount || 0);
+    return pickLang(lang, {
+      en: `Record stock purchase of ${item?.quantity} ${item?.unit} ${item?.productName} from ${draft.supplierName} for ₹${amt}. Should I save?`,
+      hi: `${draft.supplierName} se ${item?.quantity} ${item?.productName} ${amt} rupaye mein kharida hai. Stock mein add karun?`,
+      te: `${draft.supplierName} nundi ${item?.quantity} ${item?.productName} ${amt} rupayalaku konnaru. Stock lo add cheyyana?`,
+    });
+  }
+
+  if (draft.intent === 'expense') {
+    const amt = formatRupeePlain(draft.totalAmount || 0);
+    return pickLang(lang, {
+      en: `Record ₹${amt} expense under ${draft.expenseCategory}. Should I save?`,
+      hi: `${draft.expenseCategory} ke liye ${amt} rupaye kharcha save karna hai. Confirm karein?`,
+      te: `${draft.expenseCategory} kosam ${amt} rupayalu kharchu save cheyyana?`,
+    });
+  }
+
+  if (draft.intent === 'stock_adjust') {
+    const item = draft.items[0];
+    const isDeduct = draft.stockDeltaDirection === 'deduct';
+    return pickLang(lang, {
+      en: `${isDeduct ? 'Deduct' : 'Add'} ${item?.quantity} ${item?.unit} ${item?.productName} ${isDeduct ? 'from' : 'to'} inventory. Confirm?`,
+      hi: `Stock mein ${item?.quantity} ${item?.productName} ${isDeduct ? 'kam karne' : 'add karne'} hain. Confirm karein?`,
+      te: `Stock lo ${item?.quantity} ${item?.productName} ${isDeduct ? 'tagginchala' : 'kalapala'}? Confirm cheyyandi.`,
+    });
+  }
+
+  if (draft.intent === 'product_add') {
+    const price = formatRupeePlain(draft.totalAmount || 0);
+    return pickLang(lang, {
+      en: `Add new product ${draft.newProductName} at ₹${price} per ${draft.newProductUnit || 'kg'}. Confirm?`,
+      hi: `Naya product ${draft.newProductName} ${price} rupaye per ${draft.newProductUnit || 'kg'} add karna hai. Confirm karein?`,
+      te: `Kotta product ${draft.newProductName} ${price} rupayalu per ${draft.newProductUnit || 'kg'} add cheyyala?`,
+    });
+  }
+
+  return pickLang(lang, {
+    en: 'Please review the details and confirm to save.',
+    hi: 'Details check karke confirm karein.',
+    te: 'Vivaralu chusi confirm cheyyandi.',
+  });
+}
+
+function buildClarificationPrompt(draft: ParsedTransactionDraft, lang: VoiceLanguage): string {
+  const first = draft.clarifications[0];
+  if (!first) return '';
+
+  if (first.field === 'customer') {
+    return pickLang(lang, {
+      en: 'Which customer account should I add this to? Please say the customer name.',
+      hi: 'Kis customer ke account mein add karun?',
+      te: 'Ye customer khata lo add cheyyali? Peru cheppandi.',
+    });
+  }
+  if (first.field === 'totalAmount') {
+    return pickLang(lang, {
+      en: 'What is the total rupee amount? Please say the amount.',
+      hi: 'Kitne rupaye hain? Kripya amount batayein.',
+      te: 'Entha rupayalu? Dayachesi amount cheppandi.',
+    });
+  }
+  if (first.field === 'product') {
+    return pickLang(lang, {
+      en: 'Which product is this? Please say the product name like rice, sugar, oil, or milk.',
+      hi: 'Kaun sa product hai? Jaise rice, sugar, oil ya milk batayein.',
+      te: 'Ye product idi? Rice, sugar, oil leda milk lanti peru cheppandi.',
+    });
+  }
+  if (first.field === 'quantity') {
+    return pickLang(lang, {
+      en: 'How much quantity? Please say the number of bags, kilos, or packs.',
+      hi: 'Kitni quantity hai? Jaise 2 kilo ya 1 bag batayein.',
+      te: 'Entha quantity? Enni kg leda packets cheppandi.',
+    });
+  }
+
+  return pickLang(lang, {
+    en: 'I could not tell if this is a sale, udhaar, stock update, or expense. Please say it again with the item or amount.',
+    hi: 'Mujhe clear samajh nahi aaya. Kya yeh sale, udhaar, stock ya kharcha hai? Item aur amount ke saath bolein.',
+    te: 'Idi sale, appu, stock leda kharchu ani clear ga ledu. Item mariyu amount tho malli cheppandi.',
+  });
+}
+
+export function executeDraftAction(
+  draft: ParsedTransactionDraft,
+  state: ShopState,
+  lang: VoiceLanguage,
+  allowNegativeStock = false
+): {
+  ok: boolean;
+  nextState?: ShopState;
+  savedBillId?: string;
+  replyText: string;
+  error?: string;
+} {
+  if (draft.intent === 'sale') {
+    const total = roundMoney(draft.totalAmount || 0);
+    const cash = roundMoney(draft.cashPaid ?? total);
+    const udhaar = roundMoney(draft.udhaarAmount ?? Math.max(0, total - cash));
+    const saleItems: SaleLineItem[] = [];
+
+    for (const item of draft.items) {
+      const prod = state.products.find((p) => p.id === item.productId);
+      if (!prod || !item.quantity || item.quantity <= 0) {
+        return {
+          ok: false,
+          replyText: pickLang(lang, {
+            en: 'Cannot save yet: invalid product or quantity.',
+            hi: 'Abhi save nahi ho sakta: product ya quantity sahi nahi hai.',
+            te: 'Save cheyyadam kudarledu: product leda quantity sarigga ledu.',
+          }),
+          error: 'Invalid product or quantity.',
+        };
+      }
+      const unitPrice = item.unitPrice ?? prod.sellingPrice;
+      saleItems.push({
+        productId: prod.id,
+        productName: prod.name,
+        unit: prod.unit,
+        quantity: item.quantity,
+        unitPrice,
+        purchaseCostPerUnit: prod.purchasePrice,
+        lineTotal: item.lineTotal ?? roundMoney(item.quantity * unitPrice),
+      });
+    }
+
+    const method: PaymentMethod =
+      udhaar > 0 && cash > 0
+        ? 'split'
+        : udhaar > 0
+          ? 'credit'
+          : draft.paymentMethod === 'upi'
+            ? 'upi'
+            : 'cash';
+
+    const res = commitConfirmedSale(state, {
+      submissionToken: draft.draftId,
+      customerId: draft.customerId,
+      customerName: draft.customerName || 'Walk-in Customer',
+      items: saleItems,
+      totalAmount: total,
+      cashPaid: cash,
+      udhaarAmount: udhaar,
+      paymentMethod: method,
+      source: 'voice',
+      originalTranscript: draft.originalTranscript,
+      parsedSummary: `Sale ₹${formatRupeePlain(total)} · Cash ₹${formatRupeePlain(cash)} · Udhaar ₹${formatRupeePlain(udhaar)}`,
+      allowNegativeStock,
+    });
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        replyText: res.error || 'Could not save sale.',
+        error: res.error,
+      };
+    }
+
+    const billId = res.state.sales[0]?.billId;
+    return {
+      ok: true,
+      nextState: res.state,
+      savedBillId: billId,
+      replyText: pickLang(lang, {
+        en: `Done! Sale saved and bill ${res.invoiceNumber} generated for ₹${formatRupeePlain(total)}.`,
+        hi: `Done! Sale save ho gayi. Bill ${res.invoiceNumber} (${formatRupeePlain(total)} rupaye) ban gaya hai.`,
+        te: `Done! Sale save ayindi. Bill ${res.invoiceNumber} (${formatRupeePlain(total)} rupayalu) tayarayindi.`,
+      }),
+    };
+  }
+
+  if (draft.intent === 'udhaar_add') {
+    const amt = roundMoney(draft.totalAmount || 0);
+    const res = commitConfirmedSale(state, {
+      submissionToken: draft.draftId,
+      customerId: draft.customerId,
+      customerName: draft.customerName,
+      items: [
+        {
+          productId: 'general_credit',
+          productName: 'Assorted Kirana Credit',
+          unit: 'entry',
+          quantity: 1,
+          unitPrice: amt,
+          purchaseCostPerUnit: 0,
+          lineTotal: amt,
+        },
+      ],
+      totalAmount: amt,
+      cashPaid: 0,
+      udhaarAmount: amt,
+      paymentMethod: 'credit',
+      source: 'voice',
+      originalTranscript: draft.originalTranscript,
+      parsedSummary: `Direct Udhaar ₹${formatRupeePlain(amt)}`,
+      allowNegativeStock: true,
+    });
+    if (!res.ok) {
+      return { ok: false, replyText: res.error || 'Could not add udhaar.', error: res.error };
+    }
+    const billId = res.state.sales[0]?.billId;
+    return {
+      ok: true,
+      nextState: res.state,
+      savedBillId: billId,
+      replyText: pickLang(lang, {
+        en: `Done! ₹${formatRupeePlain(amt)} udhaar successfully added to ${draft.customerName}'s account.`,
+        hi: `Done! ${draft.customerName} ka ${formatRupeePlain(amt)} rupaye udhaar successfully add ho gaya.`,
+        te: `Done! ${draft.customerName} khata lo ${formatRupeePlain(amt)} rupayalu appu successfully add ayindi.`,
+      }),
+    };
+  }
+
+  if (draft.intent === 'repayment') {
+    const cust = state.customers.find(
+      (c) =>
+        c.id === draft.customerId ||
+        c.name.toLowerCase() === draft.customerName.trim().toLowerCase()
+    );
+    if (!cust) {
+      return {
+        ok: false,
+        replyText: pickLang(lang, {
+          en: 'Customer not found in your udhaar list.',
+          hi: 'Customer udhaar list mein nahi mila.',
+          te: 'Customer mee appu list lo kanipinchaledu.',
+        }),
+        error: 'Customer not found.',
+      };
+    }
+    const amt = roundMoney(draft.totalAmount || 0);
+    const res = commitConfirmedRepayment(state, {
+      submissionToken: draft.draftId,
+      customerId: cust.id,
+      amount: amt,
+      paymentMethod: draft.paymentMethod === 'upi' ? 'upi' : 'cash',
+      notes: 'Recorded via Voice Assistant',
+      source: 'voice',
+      originalTranscript: draft.originalTranscript,
+    });
+    if (!res.ok) {
+      return { ok: false, replyText: res.error || 'Could not record repayment.', error: res.error };
+    }
+    const updatedCust = res.state.customers.find((c) => c.id === cust.id);
+    return {
+      ok: true,
+      nextState: res.state,
+      replyText: pickLang(lang, {
+        en: `Done! ₹${formatRupeePlain(amt)} payment from ${cust.name} recorded. Remaining balance is ₹${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)}.`,
+        hi: `Done! ${cust.name} ka ${formatRupeePlain(amt)} rupaye payment record ho gaya. Ab ${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} rupaye baaki hai.`,
+        te: `Done! ${cust.name} nundi ${formatRupeePlain(amt)} rupayalu payment record ayindi. Migilina baaki ${formatRupeePlain(updatedCust?.outstandingUdhaar || 0)} rupayalu.`,
+      }),
+    };
+  }
+
+  if (draft.intent === 'purchase') {
+    const item = draft.items[0];
+    if (!item || !item.productId || !item.quantity) {
+      return { ok: false, replyText: 'Product or quantity missing.', error: 'Missing product.' };
+    }
+    const amt = roundMoney(draft.totalAmount || 0);
+    const res = commitConfirmedPurchase(state, {
+      submissionToken: draft.draftId,
+      supplierName: draft.supplierName || 'Wholesale Supplier',
+      productId: item.productId,
+      quantity: item.quantity,
+      totalCost: amt,
+      notes: 'Recorded via Voice Assistant',
+      source: 'voice',
+      originalTranscript: draft.originalTranscript,
+    });
+    if (!res.ok) {
+      return { ok: false, replyText: res.error || 'Could not record purchase.', error: res.error };
+    }
+    return {
+      ok: true,
+      nextState: res.state,
+      replyText: pickLang(lang, {
+        en: `Done! Added ${item.quantity} ${item.unit} ${item.productName} to inventory for ₹${formatRupeePlain(amt)}.`,
+        hi: `Done! ${item.quantity} ${item.productName} stock mein add ho gaya hai.`,
+        te: `Done! ${item.quantity} ${item.unit} ${item.productName} stock lo add ayindi.`,
+      }),
+    };
+  }
+
+  if (draft.intent === 'expense') {
+    const amt = roundMoney(draft.totalAmount || 0);
+    const res = commitConfirmedExpense(state, {
+      submissionToken: draft.draftId,
+      category: draft.expenseCategory,
+      amount: amt,
+      notes: draft.notes || draft.originalTranscript,
+      source: 'voice',
+      originalTranscript: draft.originalTranscript,
+    });
+    if (!res.ok) {
+      return { ok: false, replyText: res.error || 'Could not save expense.', error: res.error };
+    }
+    return {
+      ok: true,
+      nextState: res.state,
+      replyText: pickLang(lang, {
+        en: `Done! ${draft.expenseCategory} expense of ₹${formatRupeePlain(amt)} saved.`,
+        hi: `Done! ${draft.expenseCategory} ka ${formatRupeePlain(amt)} rupaye kharcha save ho gaya.`,
+        te: `Done! ${draft.expenseCategory} kharchu ${formatRupeePlain(amt)} rupayalu save ayindi.`,
+      }),
+    };
+  }
+
+  if (draft.intent === 'stock_adjust') {
+    const item = draft.items[0];
+    if (!item || !item.productId || !item.quantity) {
+      return { ok: false, replyText: 'Product or quantity missing.', error: 'Missing product.' };
+    }
+    const delta = draft.stockDeltaDirection === 'deduct' ? -item.quantity : item.quantity;
+    const res = adjustProductStock(
+      state,
+      item.productId,
+      delta,
+      `Voice update: ${draft.originalTranscript}`,
+      allowNegativeStock
+    );
+    if (!res.ok) {
+      return { ok: false, replyText: res.error || 'Could not update stock.', error: res.error };
+    }
+    const updatedProd = res.state.products.find((p) => p.id === item.productId);
+    return {
+      ok: true,
+      nextState: res.state,
+      replyText: pickLang(lang, {
+        en: `Done! ${item.productName} stock updated to ${updatedProd?.stock} ${item.unit}.`,
+        hi: `Done! ${item.productName} ka stock update hokar ${updatedProd?.stock} ${item.unit} ho gaya hai.`,
+        te: `Done! ${item.productName} stock ${updatedProd?.stock} ${item.unit} ki update ayindi.`,
+      }),
+    };
+  }
+
+  if (draft.intent === 'product_add') {
+    const price = roundMoney(draft.totalAmount || 0);
+    const name = draft.newProductName?.trim() || '';
+    const unit = draft.newProductUnit || 'kg';
+    const res = upsertProduct(state, {
+      name,
+      aliases: [name.toLowerCase()],
+      unit,
+      stock: 0,
+      purchasePrice: roundMoney(price * 0.85),
+      sellingPrice: price,
+      lowStockThreshold: 5,
+    });
+    if (!res.ok) {
+      return { ok: false, replyText: res.error || 'Could not add product.', error: res.error };
+    }
+    return {
+      ok: true,
+      nextState: res.state,
+      replyText: pickLang(lang, {
+        en: `Done! Added ${name} to your shop inventory at ₹${formatRupeePlain(price)} per ${unit}.`,
+        hi: `Done! Naya product ${name} ${formatRupeePlain(price)} rupaye per ${unit} add ho gaya.`,
+        te: `Done! Kotta product ${name} ${formatRupeePlain(price)} rupayalatho inventory lo add ayindi.`,
+      }),
+    };
+  }
+
+  return { ok: false, replyText: 'Unsupported action.', error: 'Unsupported action.' };
+}
+
+export function processConversationalInput(
+  rawInput: string,
+  lang: VoiceLanguage,
+  state: ShopState,
+  context: ConversationContext
+): ConversationTurnResult {
+  const input = rawInput.trim();
+  if (!input) {
+    const msg = pickLang(lang, {
+      en: 'Please say or type a command.',
+      hi: 'Kripya kuch bolein ya type karein.',
+      te: 'Dayachesi emaina cheppandi leda type cheyyandi.',
+    });
+    return {
+      replyText: msg,
+      spokenText: msg,
+      nextContext: context,
+      awaitingConfirmation: false,
+      awaitingClarification: false,
+      statusTag: 'Waiting',
+    };
+  }
+
+  // 1. Handle active pending draft (AWAITING_CONFIRMATION or Clarification)
+  if (context.pendingDraft) {
+    // Check explicit negative / cancellation FIRST
+    if (isNegativeCancellation(input)) {
+      const stopped = /^(stop|stop it|band karo|ruko|apeyyi)$/i.test(input.trim());
+      const msg = pickLang(lang, {
+        en: 'Okay, cancelled. Nothing was saved.',
+        hi: 'Theek hai, cancel kar diya. Kuch save nahi hua.',
+        te: 'Sare, cancel chesanu. Emi save avvaledu.',
+      });
+      return {
+        replyText: msg,
+        spokenText: msg,
+        nextContext: { ...context, pendingDraft: null },
+        awaitingConfirmation: false,
+        awaitingClarification: false,
+        shouldStopSession: stopped,
+        statusTag: 'Cancelled',
+      };
+    }
+
+    // State: AWAITING_CONFIRMATION (all required fields present)
+    if (context.pendingDraft.clarifications.length === 0) {
+      // Prevent duplicate saving of the exact same draftId
+      if (context.savedDraftIds.includes(context.pendingDraft.draftId)) {
+        const alreadyMsg = pickLang(lang, {
+          en: 'That transaction is already saved. What would you like to do next?',
+          hi: 'Yeh transaction pehle hi save ho chuka hai. Agla kaam batayein.',
+          te: 'Ee transaction mundugane save ayindi. Taruvata em cheyyali?',
+        });
+        return {
+          replyText: alreadyMsg,
+          spokenText: alreadyMsg,
+          nextContext: { ...context, pendingDraft: null },
+          awaitingConfirmation: false,
+          awaitingClarification: false,
+          statusTag: 'Ready',
+        };
+      }
+
+      if (isAffirmativeConfirmation(input)) {
+        const exec = executeDraftAction(context.pendingDraft, state, lang, false);
+        if (!exec.ok) {
+          return {
+            replyText: exec.replyText,
+            spokenText: exec.replyText,
+            nextContext: context,
+            awaitingConfirmation: true,
+            awaitingClarification: false,
+            statusTag: 'Validation Error',
+            error: exec.error,
+          };
+        }
+        return {
+          replyText: exec.replyText,
+          spokenText: exec.replyText,
+          nextContext: {
+            ...context,
+            pendingDraft: null,
+            savedDraftIds: [...context.savedDraftIds.slice(-30), context.pendingDraft.draftId],
+            lastCustomerName: context.pendingDraft.customerName || context.lastCustomerName,
+          },
+          nextState: exec.nextState,
+          savedBillId: exec.savedBillId,
+          awaitingConfirmation: false,
+          awaitingClarification: false,
+          statusTag: 'Saved',
+        };
+      }
+
+      // If user said an unrelated phrase while AWAITING_CONFIRMATION:
+      // NEVER ask the exact same confirmation question again if already prompted,
+      // and NEVER create a duplicate transaction. Gently ask for Yes/Cancel or check if it's a query!
+      const queryWhilePending = detectQueryReply(input, lang, state, context);
+      if (queryWhilePending) {
+        return {
+          replyText: queryWhilePending.replyText,
+          spokenText: queryWhilePending.spokenText,
+          // Keep pendingDraft intact in case they still tap Confirm, or let them confirm
+          nextContext: queryWhilePending.nextContext,
+          awaitingConfirmation: true,
+          awaitingClarification: false,
+          statusTag: queryWhilePending.statusTag,
+        };
+      }
+
+      const clarifyConfirmMsg = pickLang(lang, {
+        en: 'Please say Yes to save, or Cancel to discard this pending entry.',
+        hi: 'Save karne ke liye Haan bolein, ya cancel karne ke liye Nahi bolein.',
+        te: 'Save cheyyadaniki Avunu ani, leda cancel cheyyadaniki Vaddu ani cheppandi.',
+      });
+      return {
+        replyText: clarifyConfirmMsg,
+        spokenText: clarifyConfirmMsg,
+        nextContext: context,
+        awaitingConfirmation: true,
+        awaitingClarification: false,
+        statusTag: 'Awaiting Confirmation',
+      };
+    }
+
+    // State: Clarification follow-up (missing customer/amount/product)
+    if (context.pendingDraft.clarifications.length > 0) {
+      const mergedTranscript = `${context.pendingDraft.originalTranscript} ${input}`.trim();
+      const reparsed = parseVoiceTransaction(
+        mergedTranscript,
+        lang,
+        state.products,
+        state.customers
+      );
+
+      if (reparsed.intent === 'unknown' && context.pendingDraft.intent !== 'unknown') {
+        reparsed.intent = context.pendingDraft.intent;
+      }
+
+      if (reparsed.clarifications.length === 0) {
+        // Single confirmation rule: only ask confirmation once for this draft
+        const confirmMsg = buildConfirmationPrompt(reparsed, lang);
+        return {
+          replyText: confirmMsg,
+          spokenText: confirmMsg,
+          nextContext: {
+            ...context,
+            pendingDraft: reparsed,
+            confirmedPromptedDraftIds: [
+              ...context.confirmedPromptedDraftIds.slice(-30),
+              reparsed.draftId,
+            ],
+            lastCustomerName: reparsed.customerName || context.lastCustomerName,
+          },
+          awaitingConfirmation: true,
+          awaitingClarification: false,
+          statusTag: 'Awaiting Confirmation',
+        };
+      }
+
+      const queryCheck = detectQueryReply(input, lang, state, context);
+      if (queryCheck) {
+        return {
+          replyText: queryCheck.replyText,
+          spokenText: queryCheck.spokenText,
+          nextContext: { ...queryCheck.nextContext, pendingDraft: null },
+          awaitingConfirmation: false,
+          awaitingClarification: false,
+          statusTag: queryCheck.statusTag,
+        };
+      }
+
+      const clarMsg = buildClarificationPrompt(reparsed, lang);
+      return {
+        replyText: clarMsg,
+        spokenText: clarMsg,
+        nextContext: { ...context, pendingDraft: reparsed },
+        awaitingConfirmation: false,
+        awaitingClarification: true,
+        statusTag: 'Clarification Needed',
+      };
+    }
+  }
+
+  // 2. If IDLE and user says "stop"
+  if (/^(stop|stop listening|band karo|apeyyi)$/i.test(input)) {
+    const msg = pickLang(lang, {
+      en: 'Stopped listening.',
+      hi: 'Listening band kar di hai.',
+      te: 'Listening apesaamu.',
+    });
+    return {
+      replyText: msg,
+      spokenText: msg,
+      nextContext: context,
+      awaitingConfirmation: false,
+      awaitingClarification: false,
+      shouldStopSession: true,
+      statusTag: 'Stopped',
+    };
+  }
+
+  // If IDLE and no pending transaction, ignore stray yes/no confirmations cleanly
+  if (isAffirmativeConfirmation(input) || isNegativeCancellation(input)) {
+    const msg = pickLang(lang, {
+      en: 'No pending transaction right now. Tell me a sale, udhaar, stock update, or question.',
+      hi: 'Abhi koi transaction pending nahi hai. Koi naya sale, udhaar ya sawaal bolein.',
+      te: 'Prastutam emi pending ledu. Kotta sale, appu leda prasna cheppandi.',
+    });
+    return {
+      replyText: msg,
+      spokenText: msg,
+      nextContext: context,
+      awaitingConfirmation: false,
+      awaitingClarification: false,
+      statusTag: 'Ready',
+    };
+  }
+
+  // 3. Check if it's a read-only Shop Query
+  const queryHit = detectQueryReply(input, lang, state, context);
+  if (queryHit) {
+    return {
+      replyText: queryHit.replyText,
+      spokenText: queryHit.spokenText,
+      nextContext: { ...queryHit.nextContext, pendingDraft: null },
+      awaitingConfirmation: false,
+      awaitingClarification: false,
+      statusTag: queryHit.statusTag,
+    };
+  }
+
+  // 4. Parse as a new Shop Transaction / Action
+  const draft = parseVoiceTransaction(input, lang, state.products, state.customers);
+
+  if (draft.clarifications.length > 0) {
+    const clarMsg = buildClarificationPrompt(draft, lang);
+    return {
+      replyText: clarMsg,
+      spokenText: clarMsg,
+      nextContext: {
+        ...context,
+        pendingDraft: draft,
+        lastCustomerName: draft.customerName || context.lastCustomerName,
+      },
+      awaitingConfirmation: false,
+      awaitingClarification: true,
+      statusTag: 'Clarification Needed',
+    };
+  }
+
+  const confirmMsg = buildConfirmationPrompt(draft, lang);
+  return {
+    replyText: confirmMsg,
+    spokenText: confirmMsg,
+    nextContext: {
+      ...context,
+      pendingDraft: draft,
+      confirmedPromptedDraftIds: [...context.confirmedPromptedDraftIds.slice(-30), draft.draftId],
+      lastCustomerName: draft.customerName || context.lastCustomerName,
+    },
+    awaitingConfirmation: true,
+    awaitingClarification: false,
+    statusTag: 'Confirm Transaction',
+  };
+}

@@ -1,0 +1,6 @@
+{
+  "name": "DukaanSaathi AI",
+  "description": "Speak Once. Update Everything. Offline-ready voice-first business assistant for small kirana shops in India.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": []
+}
